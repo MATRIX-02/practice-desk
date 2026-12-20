@@ -1,0 +1,250 @@
+{
+ "schemaVersion": 2,
+ "generatedAt": "2026-12-20T10:18:18.180551+00:00",
+ "title": "Design System: Practice Desk",
+ "extensions": {
+  "colorMeta": {
+   "ink": {
+    "role": "primary",
+    "displayName": "Ink",
+    "canonical": "oklch(20% 0 0)",
+    "tonalRamp": [
+     "oklch(15% 0.0 0)",
+     "oklch(25% 0.0 0)",
+     "oklch(38% 0 0)",
+     "oklch(50% 0 0)",
+     "oklch(62% 0 0)",
+     "oklch(75% 0 0)",
+     "oklch(88% 0.0 0)",
+     "oklch(95% 0.0 0)"
+    ]
+   },
+   "patina": {
+    "role": "secondary",
+    "displayName": "Patina",
+    "canonical": "oklch(70% 0.12 188)",
+    "tonalRamp": [
+     "oklch(15% 0.054 188)",
+     "oklch(25% 0.09 188)",
+     "oklch(38% 0.12 188)",
+     "oklch(50% 0.12 188)",
+     "oklch(62% 0.12 188)",
+     "oklch(75% 0.12 188)",
+     "oklch(88% 0.09 188)",
+     "oklch(95% 0.054 188)"
+    ]
+   },
+   "kinpaku": {
+    "role": "secondary",
+    "displayName": "Kinpaku",
+    "canonical": "oklch(84% 0.19 80.46)",
+    "tonalRamp": [
+     "oklch(15% 0.077 80.46)",
+     "oklch(25% 0.128 80.46)",
+     "oklch(38% 0.17 80.46)",
+     "oklch(50% 0.17 80.46)",
+     "oklch(62% 0.17 80.46)",
+     "oklch(75% 0.17 80.46)",
+     "oklch(88% 0.128 80.46)",
+     "oklch(95% 0.077 80.46)"
+    ]
+   },
+   "paper": {
+    "role": "neutral",
+    "displayName": "Paper",
+    "canonical": "oklch(97.8% 0 0)",
+    "tonalRamp": [
+     "oklch(15% 0.0 0)",
+     "oklch(25% 0.0 0)",
+     "oklch(38% 0 0)",
+     "oklch(50% 0 0)",
+     "oklch(62% 0 0)",
+     "oklch(75% 0 0)",
+     "oklch(88% 0.0 0)",
+     "oklch(95% 0.0 0)"
+    ]
+   }
+  },
+  "typographyMeta": {
+   "display": {
+    "displayName": "Display",
+    "purpose": "Page titles, dialog titles, streak figures."
+   },
+   "wordmark": {
+    "displayName": "Wordmark",
+    "purpose": "PRACTICE DESK, tracked uppercase."
+   },
+   "title": {
+    "displayName": "Title",
+    "purpose": "Task headings."
+   },
+   "body": {
+    "displayName": "Body",
+    "purpose": "Descriptions, notes, tables."
+   },
+   "label": {
+    "displayName": "Label",
+    "purpose": "Field labels."
+   },
+   "mono": {
+    "displayName": "Mono",
+    "purpose": "Metadata, tabs, chips, ranges, timer."
+   }
+  },
+  "shadows": [
+   {
+    "name": "cap-lift",
+    "value": "inset 0 1px 0 oklch(100% 0 0/.9), 0 1px 0 oklch(13% 0 0/.14), 0 2px 3px oklch(13% 0 0/.08)",
+    "purpose": "Keycaps."
+   },
+   {
+    "name": "track-recess",
+    "value": "inset 0 1px 3px oklch(13% 0 0/.16), inset 0 -1px 0 oklch(100% 0 0/.7)",
+    "purpose": "Recessed tracks."
+   },
+   {
+    "name": "lift-1",
+    "value": "0 1px 1px oklch(13% 0 0/.05), 0 2px 3px oklch(13% 0 0/.04), 0 6px 12px oklch(13% 0 0/.05)",
+    "purpose": "Focal row, review panel."
+   },
+   {
+    "name": "lift-2",
+    "value": "0 1px 1px oklch(13% 0 0/.04), 0 3px 5px oklch(13% 0 0/.05), 0 12px 20px oklch(13% 0 0/.06), 0 32px 48px oklch(13% 0 0/.07)",
+    "purpose": "Dialogs, menus, toasts."
+   }
+  ],
+  "motion": [
+   {
+    "name": "ease-out-quart",
+    "value": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+    "purpose": "State transitions 120\u2013220ms; press scale 0.97; reduced motion 1ms."
+   }
+  ],
+  "breakpoints": [
+   {
+    "name": "sm",
+    "value": "640px"
+   },
+   {
+    "name": "md",
+    "value": "768px"
+   },
+   {
+    "name": "lg",
+    "value": "1024px"
+   },
+   {
+    "name": "xl",
+    "value": "1280px"
+   }
+  ]
+ },
+ "components": [
+  {
+   "name": "Button",
+   "kind": "button",
+   "refersTo": "button",
+   "description": "White 3px control with a dark edge.",
+   "html": "<button class=\"ds-btn\">Customize today</button>",
+   "css": ".ds-btn{min-height:34px;padding:0 14px;border-radius:3px;border:1px solid oklch(13% 0 0/.45);background:oklch(99.5% 0 0);color:oklch(20% 0 0);font:500 14px/1 'Albert Sans',system-ui,sans-serif;transition:border-color 120ms,transform 120ms}.ds-btn:hover{border-color:oklch(20% 0 0);background:oklch(96.2% 0 0)}.ds-btn:focus-visible{outline:2px solid oklch(43% .074 188);outline-offset:2px}.ds-btn:active{transform:scale(.97)}"
+  },
+  {
+   "name": "Primary Button",
+   "kind": "button",
+   "refersTo": "button-primary",
+   "description": "Solid ink: the one primary action in a region.",
+   "html": "<button class=\"ds-btn-primary\">Open on LeetCode</button>",
+   "css": ".ds-btn-primary{min-height:34px;padding:0 14px;border-radius:3px;border:1px solid oklch(20% 0 0);background:oklch(20% 0 0);color:oklch(99% 0 0);font:500 14px/1 'Albert Sans',system-ui,sans-serif}.ds-btn-primary:hover{background:oklch(30% 0 0)}.ds-btn-primary:focus-visible{outline:2px solid oklch(43% .074 188);outline-offset:2px}.ds-btn-primary:active{transform:scale(.97)}"
+  },
+  {
+   "name": "Segmented Control",
+   "kind": "nav",
+   "refersTo": "segmented-track",
+   "description": "Recessed pill track; the selected pill rises white.",
+   "html": "<div class=\"ds-seg\"><button class=\"ds-tab\" aria-selected=\"true\">Weeks</button><button class=\"ds-tab\">Calendar</button></div>",
+   "css": ".ds-seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:oklch(92% 0 0);box-shadow:inset 0 1px 3px oklch(13% 0 0/.16),inset 0 -1px 0 oklch(100% 0 0/.7)}.ds-tab{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:oklch(38% 0 0);font:500 12px/1 'JetBrains Mono',ui-monospace,monospace}.ds-tab[aria-selected=true]{background:oklch(99.5% 0 0);color:oklch(20% 0 0);box-shadow:inset 0 1px 0 oklch(100% 0 0/.9),0 1px 0 oklch(13% 0 0/.14),0 2px 3px oklch(13% 0 0/.08)}.ds-tab:hover{color:oklch(20% 0 0)}.ds-tab:focus-visible{outline:2px solid oklch(43% .074 188)}.ds-tab:active{transform:scale(.97)}"
+  },
+  {
+   "name": "Chip",
+   "kind": "chip",
+   "description": "Toggle pill; pressed fills ink.",
+   "html": "<button class=\"ds-chip\" aria-pressed=\"true\">Hashing</button> <button class=\"ds-chip\">Sliding window</button>",
+   "css": ".ds-chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 11px;border-radius:999px;border:1px solid oklch(13% 0 0/.16);background:transparent;color:oklch(38% 0 0);font:500 13px/1 'Albert Sans',system-ui,sans-serif}.ds-chip[aria-pressed=true]{background:oklch(20% 0 0);border-color:oklch(20% 0 0);color:oklch(99% 0 0)}.ds-chip:hover{border-color:oklch(13% 0 0/.45)}.ds-chip:focus-visible{outline:2px solid oklch(43% .074 188)}.ds-chip:active{transform:scale(.97)}"
+  },
+  {
+   "name": "Gold Chip",
+   "kind": "custom",
+   "refersTo": "gold-chip",
+   "description": "Kinpaku highlight: today, next up, due.",
+   "html": "<span class=\"ds-gold\">Next up</span>",
+   "css": ".ds-gold{display:inline-flex;padding:2px 6px;border-radius:2px;background:oklch(84% .19 80.46);color:oklch(14% .018 95);font:600 11px/1.2 'JetBrains Mono',ui-monospace,monospace}.ds-gold:hover{filter:none}.ds-gold:focus-visible{outline:2px solid oklch(43% .074 188)}.ds-gold:active{transform:none}"
+  },
+  {
+   "name": "Field",
+   "kind": "input",
+   "refersTo": "field",
+   "description": "Text input.",
+   "html": "<input class=\"ds-field\" placeholder=\"Three things you can recall\">",
+   "css": ".ds-field{width:100%;min-height:36px;padding:6px 10px;border-radius:3px;border:1px solid oklch(13% 0 0/.16);background:oklch(99.5% 0 0);color:oklch(20% 0 0);font:400 15px/1.5 'Albert Sans',system-ui,sans-serif}.ds-field:hover{border-color:oklch(13% 0 0/.45)}.ds-field:focus,.ds-field:focus-visible{outline:none;border-color:oklch(20% 0 0);box-shadow:0 0 0 3px oklch(70% .12 188/.28)}.ds-field:active{border-color:oklch(20% 0 0)}"
+  },
+  {
+   "name": "Instrument Panel",
+   "kind": "custom",
+   "refersTo": "instrument-panel",
+   "description": "Terminal-black timer.",
+   "html": "<div class=\"ds-inst\"><span class=\"ds-read\">12:04</span><span class=\"ds-slot\">of 60 min slot</span><button class=\"ds-ikey\">Pause</button></div>",
+   "css": ".ds-inst{display:flex;align-items:center;gap:12px;padding:16px;border-radius:8px;background:oklch(15% 0 0);color:oklch(93% 0 0)}.ds-led{width:7px;height:7px;border-radius:999px;background:oklch(70% .12 188);box-shadow:0 0 5px oklch(70% .12 188/.7)}.ds-read{font:400 28px/1 'JetBrains Mono',ui-monospace,monospace}.ds-slot{font:11px 'JetBrains Mono',ui-monospace,monospace;color:oklch(68% 0 0)}.ds-ikey{margin-left:auto;min-height:30px;padding:0 10px;border-radius:3px;border:1px solid oklch(100% 0 0/.12);background:oklch(24% 0 0);color:inherit;font:12px 'JetBrains Mono',ui-monospace,monospace}.ds-ikey:hover{background:oklch(30% 0 0)}.ds-ikey:focus-visible{outline:2px solid oklch(70% .12 188);outline-offset:2px}.ds-ikey:active{transform:scale(.97)}"
+  }
+ ],
+ "narrative": {
+  "northStar": "The Lit Instrument",
+  "overview": "Practice Desk follows impeccable.style's own design system, by the user's instruction to follow it entirely. The page is grey paper with near-black ink, drawn like a well-made instrument: recessed tracks, keycap controls, a terminal-black panel, and a few lit indicators. Colour is never decoration. Selection is shown by fill: a selected chip turns solid ink, and a selected tab rises as a white keycap. A kinpaku-gold chip says \"look here\": today, next up, a review that is due. Everything else is achromatic.\n\nDisplay lines are set thin and condensed in Alumni Sans, as in the site's headlines. Text is Albert Sans, and labels, tabs, ranges and the timer are JetBrains Mono. The dark theme is the site's instrument palette: neutral charcoal, never navy.",
+  "keyCharacteristics": [
+   "Achromatic paper (oklch 97.8%) with white raised panels and grey recessed tracks.",
+   "Solid-ink primary buttons; white buttons with a dark 1px edge at a 3px radius.",
+   "No dot indicators: selected states are solid fills or raised pills, and status uses an icon with a word.",
+   "Teal appears only in the focus ring and the 3D terrain; gold appears only as highlight chips and review states.",
+   "Thin Alumni Sans page titles and a tracked uppercase wordmark.",
+   "Mono metadata beneath headings, never above them."
+  ],
+  "rules": [
+   {
+    "name": "The No Dots Rule",
+    "body": "Never mark selection or status with a coloured dot. Use a solid fill, a raised pill or an icon with a word. (User preference, 20 Dec 2026.)",
+    "section": "colors"
+   },
+   {
+    "name": "The Gold Means Look Rule",
+    "body": "Kinpaku marks the one thing to look at in a region: today, next up, due. Never two gold chips competing in one row.",
+    "section": "colors"
+   },
+   {
+    "name": "The No Blue Dark Rule",
+    "body": "The dark theme is neutral charcoal from the instrument palette. Do not tint it blue or navy.",
+    "section": "colors"
+   },
+   {
+    "name": "The Flat Paper Rule",
+    "body": "Panels sit on paper with a 1px rule; only controls and the one focal row get shadow.",
+    "section": "elevation"
+   }
+  ],
+  "dos": [
+   "**Do** keep the page achromatic: paper (oklch 97.8%), ink (20%) and greys.",
+   "**Do** keep teal to the focus ring and the terrain, and gold to highlight chips and review states.",
+   "**Do** set page titles in thin Alumni Sans and metadata in JetBrains Mono beneath the heading.",
+   "**Do** use solid ink for the one primary action in a region, bordered buttons for secondary actions and text links for tertiary ones.",
+   "**Do** keep 3D (the Study Terrain) functional: every column is a real day, every colour carries a status, and the same data is in the Weeks list.",
+   "**Do** build the dark theme from the instrument palette (17 / 21.5 / 14.5% neutral)."
+  ],
+  "donts": [
+   "**Don't** tint the dark theme blue or navy.",
+   "**Don't** fill large areas with teal or gold; no coloured washes behind panels.",
+   "**Don't** put a label row or kicker above a heading.",
+   "**Don't** introduce new button styles; gold is a highlight, never a button.",
+   "**Don't** use coloured dots to show selection or status.",
+   "**Don't** use gradients, glows beyond the LED halo, or soft-shadowed card grids.",
+   "**Don't** use Unicode glyphs or emoji as icons; use the lucide line set at stroke 1.75."
+  ]
+ }
+}

@@ -1,0 +1,148 @@
+rules_version = '2';
+
+// Practice Desk security rules.
+// Default deny. Every private document lives under users/{uid} and only that
+// signed-in user can read or write it. Writable fields are validated per collection.
+// The 40-week curriculum is a static asset bundled with the app; it is never stored here.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function data() { return request.resource.data; }
+    function onlyKeys(allowed) { return data().keys().hasOnly(allowed); }
+    function hasKeys(required) { return data().keys().hasAll(required); }
+    function isDateKey(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+    function optString(k, max) { return !(k in data()) || (data()[k] is string && data()[k].size() <= max); }
+    function optHttps(k) { return !(k in data()) || data()[k] == '' || (data()[k] is string && data()[k].matches('^https://.*') && data()[k].size() <= 2048); }
+    function optDate(k) { return !(k in data()) || data()[k] == null || isDateKey(data()[k]); }
+    function optNum(k, lo, hi) { return !(k in data()) || (data()[k] is number && data()[k] >= lo && data()[k] <= hi); }
+    function optList(k, max) { return !(k in data()) || (data()[k] is list && data()[k].size() <= max); }
+    function optBool(k) { return !(k in data()) || data()[k] is bool; }
+    function optMap(k) { return !(k in data()) || data()[k] is map; }
+    function optTs(k) { return !(k in data()) || data()[k] is timestamp; }
+
+    // Anything not matched below is denied.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && onlyKeys(['displayName', 'email', 'timezone', 'activePlanId', 'theme', 'onboarded', 'createdAt', 'updatedAt', 'repoUrl', 'levels', 'waivers', 'preferences'])
+        && optString('displayName', 120) && optString('email', 320) && optString('timezone', 64)
+        && optString('activePlanId', 64) && optString('theme', 16) && optBool('onboarded')
+        && optHttps('repoUrl') && optMap('levels') && optMap('waivers') && optMap('preferences')
+        && optTs('createdAt') && optTs('updatedAt');
+
+      match /plans/{planId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && hasKeys(['mode', 'startDate'])
+          && data().mode in ['template', 'custom']
+          && isDateKey(data().startDate)
+          && onlyKeys(['mode', 'name', 'templateId', 'templateVersion', 'startDate', 'rebaseDate', 'studyDays', 'dailyMinutes', 'timezone', 'sundayOptional', 'pausedDates', 'topics', 'subtopics', 'goal', 'language', 'resourcePrefs', 'priorities', 'createdAt', 'updatedAt'])
+          && optString('name', 120) && optString('templateId', 64) && optNum('templateVersion', 0, 1000)
+          && optDate('rebaseDate') && optList('studyDays', 7) && optNum('dailyMinutes', 15, 600)
+          && optString('timezone', 64) && optBool('sundayOptional') && optList('pausedDates', 400)
+          && optList('topics', 60) && optList('subtopics', 200) && optString('goal', 500) && optString('language', 40)
+          && optList('resourcePrefs', 20) && optMap('priorities') && optTs('createdAt') && optTs('updatedAt');
+
+        match /days/{localDate} {
+          allow read, delete: if isOwner(uid);
+          allow create, update: if isOwner(uid) && isDateKey(localDate)
+            && onlyKeys(['taskIds', 'frozen', 'rest', 'note', 'updatedAt'])
+            && optList('taskIds', 40) && optBool('frozen') && optBool('rest') && optString('note', 2000) && optTs('updatedAt');
+        }
+      }
+
+      match /tasks/{taskId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && taskId.size() <= 80
+          && onlyKeys(['status', 'completedAt', 'completedLocalDate', 'notes', 'solutionUrl', 'evidenceUrl', 'difficulty', 'topicOverride', 'tags', 'movedTo', 'movedFrom', 'swap', 'deferred', 'history', 'outline', 'checklist', 'scratchpad', 'lastOpId', 'updatedAt'])
+          && (!('status' in data()) || data().status in ['todo', 'started', 'revisit', 'done'])
+          && optTs('completedAt') && optDate('completedLocalDate') && optString('notes', 20000)
+          && optHttps('solutionUrl') && optHttps('evidenceUrl')
+          && (!('difficulty' in data()) || data().difficulty == null || data().difficulty in ['easy', 'right', 'hard'])
+          && optString('topicOverride', 80) && optList('tags', 20) && optDate('movedTo') && optDate('movedFrom')
+          && optMap('swap') && optBool('deferred') && optList('history', 50) && optString('outline', 20000)
+          && optMap('checklist') && optString('scratchpad', 50000) && optString('lastOpId', 80) && optTs('updatedAt');
+      }
+
+      match /attempts/{attemptId} {
+        allow read: if isOwner(uid);
+        // Attempts are append-only history; they may be deleted only by their owner (account reset).
+        allow delete: if isOwner(uid);
+        allow update: if false;
+        allow create: if isOwner(uid)
+          && hasKeys(['taskId', 'problemId', 'result', 'localDate', 'createdAt'])
+          && data().result in ['independent', 'hint', 'solution', 'failed']
+          && isDateKey(data().localDate) && data().createdAt == request.time
+          && onlyKeys(['taskId', 'problemId', 'result', 'hintUsed', 'mistake', 'mistakeType', 'notes', 'approach', 'complexity', 'edgeCases', 'elapsedSec', 'localDate', 'createdAt', 'kind', 'rubric'])
+          && optString('taskId', 80) && optString('problemId', 120) && optBool('hintUsed') && optString('mistake', 2000)
+          && optString('mistakeType', 60) && optString('notes', 20000) && optString('approach', 20000)
+          && optString('complexity', 200) && optString('edgeCases', 5000) && optNum('elapsedSec', 0, 86400)
+          && optString('kind', 20) && optMap('rubric');
+      }
+
+      match /sessions/{sessionId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && hasKeys(['taskId', 'localDate', 'seconds'])
+          && isDateKey(data().localDate)
+          && onlyKeys(['taskId', 'startedAt', 'stoppedAt', 'seconds', 'localDate', 'createdAt'])
+          && optString('taskId', 80) && optNum('seconds', 0, 86400) && optTs('startedAt') && optTs('stoppedAt') && optTs('createdAt');
+      }
+
+      match /reviews/{reviewId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && hasKeys(['taskId', 'stage', 'dueDate', 'state'])
+          && data().stage in ['retry', 'recall7', 'recall21']
+          && data().state in ['open', 'resolved', 'superseded']
+          && isDateKey(data().dueDate)
+          && onlyKeys(['taskId', 'problemId', 'topic', 'stage', 'dueDate', 'state', 'originDate', 'sourceAttemptId', 'mistake', 'mistakeType', 'priorOutcome', 'optional', 'resolvedAt', 'resolvedLocalDate', 'createdAt', 'updatedAt'])
+          && optString('problemId', 120) && optString('topic', 80) && optDate('originDate') && optString('sourceAttemptId', 80)
+          && optString('mistake', 2000) && optString('mistakeType', 60) && optString('priorOutcome', 20) && optBool('optional')
+          && optTs('resolvedAt') && optDate('resolvedLocalDate') && optTs('createdAt') && optTs('updatedAt');
+      }
+
+      match /topics/{topicId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && hasKeys(['name'])
+          && onlyKeys(['name', 'description', 'parent', 'prerequisites', 'language', 'targetDate', 'weeklyMinutes', 'priority', 'state', 'aliases', 'createdAt', 'updatedAt'])
+          && data().name is string && data().name.size() > 0 && data().name.size() <= 80
+          && optString('description', 2000) && optString('parent', 80) && optList('prerequisites', 20)
+          && optString('language', 40) && optDate('targetDate') && optNum('weeklyMinutes', 0, 6000)
+          && optNum('priority', 0, 5)
+          && (!('state' in data()) || data().state in ['active', 'paused', 'archived'])
+          && optList('aliases', 20) && optTs('createdAt') && optTs('updatedAt');
+      }
+
+      match /resources/{resourceId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && hasKeys(['title', 'topic', 'format', 'minutes', 'boundary', 'outcome'])
+          && onlyKeys(['title', 'topic', 'url', 'offline', 'format', 'boundary', 'minutes', 'outcome', 'createdAt', 'updatedAt'])
+          && data().title is string && data().title.size() > 0 && data().title.size() <= 200
+          && data().format in ['video', 'reading', 'exercise', 'course', 'offline']
+          && data().minutes is number && data().minutes >= 5 && data().minutes <= 600
+          && data().boundary is string && data().boundary.size() > 0 && data().boundary.size() <= 500
+          && data().outcome is string && data().outcome.size() > 0 && data().outcome.size() <= 500
+          // A resource needs an HTTPS URL unless it is explicitly labelled as an offline exercise.
+          && ((data().get('offline', false) == true && data().format == 'offline') || (data().get('url', '') is string && data().get('url', '').matches('^https://.*')))
+          && optTs('createdAt') && optTs('updatedAt');
+      }
+
+      match /activity/{localDate} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isDateKey(localDate)
+          && onlyKeys(['seconds', 'completions', 'attempts', 'updatedAt'])
+          && optNum('seconds', 0, 86400) && optNum('completions', 0, 1000) && optNum('attempts', 0, 1000) && optTs('updatedAt');
+      }
+    }
+  }
+}

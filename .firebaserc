@@ -1,0 +1,8 @@
+{
+  "projects": {
+    "default": "demo-practice-desk",
+    "production": "practice-desk-6dd6c"
+  },
+  "targets": {},
+  "etags": {}
+}
