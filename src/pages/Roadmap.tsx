@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { AlertTriangle, CalendarRange, Check, ChevronDown, ChevronLeft, ChevronRight, FolderGit2, ListTree, Play, RotateCcw, Search, SkipForward, SlidersHorizontal } from 'lucide-react'
+import { AlertTriangle, CalendarRange, Check, Compass, ChevronDown, ChevronLeft, ChevronRight, FolderGit2, ListTree, Play, RotateCcw, Search, SkipForward, SlidersHorizontal } from 'lucide-react'
 import { useSelection } from '../ui/motion'
 import { useApp } from '../data/AppData'
 import { titleLines } from '../domain/curriculum'
@@ -9,16 +9,17 @@ import { planWeek, requiredOn } from '../domain/schedule'
 import { dayProgress, STATUS_LABEL } from '../domain/status'
 import { MILESTONES, milestoneOf, type MilestoneId } from '../domain/topics'
 import { isCodeTask } from '../domain/codeTasks'
+import { TreasureMap } from '../components/map/TreasureMap'
 import type { DateKey, Task, TaskStatus } from '../domain/types'
 import { SavedText } from '../components/TaskParts'
 import { Empty, Meter, PageHeader, StatusBadge, cx } from '../ui/ui'
 
-type Tab = 'weeks' | 'calendar' | 'project'
+type Tab = 'weeks' | 'calendar' | 'map' | 'project'
 
 export default function RoadmapPage({ tab: initial }: { tab?: Tab }) {
   const [params, setParams] = useSearchParams()
   const view = params.get('view')
-  const tab = initial ?? (view === 'calendar' || view === 'project' ? view : 'weeks')
+  const tab: Tab = initial ?? (view === 'calendar' || view === 'project' || view === 'map' ? view : 'weeks')
   const navigate = useNavigate()
   const setTab = (t: Tab) => (t === 'project' ? navigate('/roadmap/project') : navigate(`/roadmap${t === 'weeks' ? '' : `?view=${t}`}`))
   const tabs = useSelection<HTMLDivElement>(tab)
@@ -31,6 +32,9 @@ export default function RoadmapPage({ tab: initial }: { tab?: Tab }) {
           </button>
           <button role="tab" className="tab" aria-selected={tab === 'calendar'} onClick={() => setTab('calendar')}>
             <CalendarRange size={14} aria-hidden /> Calendar
+          </button>
+          <button role="tab" className="tab" aria-selected={tab === 'map'} onClick={() => setTab('map')}>
+            <Compass size={14} aria-hidden /> Map
           </button>
           <button role="tab" className="tab" aria-selected={tab === 'project'} onClick={() => setTab('project')}>
             <FolderGit2 size={14} aria-hidden /> Project
@@ -74,7 +78,7 @@ function Plan({ tab, params, setParams }: { tab: Tab; params: URLSearchParams; s
     else p.delete(k)
     setParams(p, { replace: true })
   }
-  const reset = () => setParams(tab === 'calendar' ? { view: 'calendar' } : {}, { replace: true })
+  const reset = () => setParams(tab === 'weeks' ? {} : { view: tab }, { replace: true })
   const filtered = !!(q || topic || week || status || from || to || overdue)
   const activeFilters = [topic, week, status, from, to].filter(Boolean).length
   const [showFilters, setShowFilters] = useState(false)
@@ -136,7 +140,7 @@ function Plan({ tab, params, setParams }: { tab: Tab; params: URLSearchParams; s
           </button>
         )}
         {nextUnfinished && (
-          <button className="btn" onClick={() => document.getElementById(`week-${mondayOf(nextUnfinished.date)}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) ?? navigate(`/day/${nextUnfinished.date}`)}>
+          <button className="btn" onClick={() => (document.getElementById(`week-${mondayOf(nextUnfinished.date)}`) ?? document.getElementById(`map-week-${mondayOf(nextUnfinished.date)}`))?.scrollIntoView({ behavior: 'smooth', block: 'center' }) ?? navigate(`/day/${nextUnfinished.date}`)}>
             <SkipForward size={14} aria-hidden /> Next unfinished
           </button>
         )}
@@ -191,6 +195,14 @@ function Plan({ tab, params, setParams }: { tab: Tab; params: URLSearchParams; s
       </p>
       {tab === 'calendar' ? (
         <CalendarView days={visibleDays} />
+      ) : tab === 'map' ? (
+        <TreasureMap
+          days={days}
+          visible={new Set(visibleDays.map((d) => d.date))}
+          filtered={filtered}
+          matchTask={filtered ? matchTask : null}
+          renderWeek={(monday, list) => <WeekBlock key={monday} monday={monday} days={list} defaultOpen matchTask={filtered ? matchTask : null} />}
+        />
       ) : weeks.length === 0 ? (
         <div className="mt-4">
           <Empty title="No days match these filters" action={<button className="btn btn-sm" onClick={reset}>Reset filters</button>}>
