@@ -685,6 +685,16 @@
   animation: rise 220ms var(--ease-out-quart) both;
 }
 
+@keyframes map-pulse {
+  0%, 100% { opacity: 0.9; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(1.25); }
+}
+.map-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: map-pulse 1.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -694,4 +704,181 @@
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+@layer base {
+  button:enabled, select:enabled, summary { cursor: pointer; }
+}
+
+/* The instrument stays dark in either theme. The face remains a native button
+   even when the optional WebGL surface isn't available. */
+.focus-panel {
+  container-type: inline-size;
+  border: 1px solid var(--instrument-rule);
+  border-radius: 12px;
+  background: var(--instrument);
+  color: var(--instrument-text);
+  padding: 16px;
+  box-shadow: var(--lift-1);
+}
+.focus-body {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 14px;
+}
+.focus-controls { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.focus-controls .ikey { min-height: 32px; font-size: 11px; padding-inline: 7px; }
+.focus-controls .ikey[aria-pressed=true] { background: var(--instrument-text); color: var(--instrument); }
+.focus-controls .field { background: var(--instrument-raised); color: var(--instrument-text); border-color: var(--instrument-rule); }
+.focus-controls select { color-scheme: dark; }
+.focus-dial {
+  width: min(100%, 194px);
+  aspect-ratio: 1;
+  justify-self: center;
+  position: relative;
+  border-radius: 50%;
+  user-select: none;
+  container-type: inline-size;
+  box-shadow: 0 6px 8px #0009;
+}
+.dial-face {
+  position: absolute;
+  inset: 22%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-family: var(--font-mono);
+  transition: background 150ms, transform 150ms;
+}
+.focus-dial :focus-visible { outline: 2px solid var(--teal); border-radius: 50%; }
+.dial-face:hover { background: #ffffff09; }
+.dial-face:active { transform: scale(.96); }
+.dial-time { font-weight: 500; font-size: 14cqi; letter-spacing: -.055em; line-height: 1.35; }
+.dial-time[role=timer] { font-size: 10.75cqi; }
+.dial-time small { font-size: 8cqi; font-weight: 400; color: var(--instrument-muted); }
+.dial-face > span:last-child { font-size: clamp(9px, 6cqi, 13px); }
+@container (width < 300px) {
+  .focus-body { grid-template-columns: minmax(0, 1fr); }
+  .focus-controls { display: contents; }
+  .focus-dial { order: 0; }
+  .focus-controls > :is(div:first-child, label, a) { order: -1; }
+  .focus-controls > p { text-align: center; }
+}
+@container (width >= 500px) {
+  .focus-body { grid-template-columns: 194px minmax(0, 330px); gap: 28px; }
+}
+
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 5px;
+  gap: 5px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  background: var(--track);
+  box-shadow: var(--track-recess);
+}
+.week-strip a {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  grid-template-rows: 16px 26px 13px;
+  padding: 7px 0;
+  color: var(--ink-2);
+  font: 500 11px var(--font-mono);
+  background: var(--paper-raised);
+  border-radius: 6px;
+  box-shadow: var(--cap-lift);
+  transition: background-color 160ms, color 160ms, translate 160ms;
+}
+.week-strip strong { font: 600 18px var(--font-sans); }
+.week-strip a[aria-current] { background: var(--ink); color: var(--on-ink); box-shadow: var(--cap-press); }
+.week-strip a:active { translate: 0 1px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .week-strip a:hover:not([aria-current]) { translate: 0 -2px; }
+}
+.week-meter { display: flex; gap: 2px; width: 25px; }
+.week-meter i { flex: 1; height: 3px; background: currentColor; opacity: .22; border-radius: 1px; transition: opacity .2s; }
+.week-meter i[data-filled=true] { opacity: 1; }
+@media (max-width: 400px) {
+  .week-strip { gap: 3px; padding: 3px; }
+  .week-strip .gold-chip { padding-inline: 2px; font-size: 9px; }
+}
+@media (width < 64rem) {
+  .day-layout .week-strip { margin-bottom: 0; order: -2; }
+  .day-layout > .focus-panel { order: -1; }
+}
+
+.sliding-nav { position: relative; isolation: isolate; }
+.sliding-nav [aria-current=page], .sliding-nav [aria-selected=true] {
+  position: relative;
+  background: transparent;
+  box-shadow: none;
+}
+.sliding-nav [aria-current=page]::before, .sliding-nav [aria-selected=true]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--paper-raised);
+  box-shadow: var(--cap-lift);
+  transform: translate(var(--slide-x, 0), var(--slide-y, 0));
+}
+
+@container (300px <= width < 500px) {
+  .focus-controls [aria-label="Goal presets"] { gap: 4px; }
+  .focus-controls [aria-label="Goal presets"] button { padding-inline: 2px; font-size: 10px; }
+}
+@media (pointer: coarse) {
+  .focus-controls .ikey { min-height: 38px; }
+}
+@media (width < 40rem) {
+  .day-layout { row-gap: 12px; margin-top: 12px; }
+  .week-strip a { padding-block: 4px; }
+  .focus-panel { padding: 12px; }
+  .focus-controls { gap: 7px; }
+  .focus-controls h2 { font-size: 13px; }
+  .focus-controls p { font-size: 11px; }
+  .focus-body { column-gap: 10px; }
+}
+
+.source-panel {
+  display: flex;
+  flex-direction: column;
+  background: #191a1d;
+  color: var(--instrument-text);
+  min-width: 0;
+  height: clamp(450px, calc(100dvh - 135px), 1050px);
+  overflow: hidden;
+  border-radius: 9px;
+  box-shadow: var(--lift-1);
+  color-scheme: dark;
+}
+.file-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 16px;
+  border-right: 1px solid var(--instrument-rule);
+  font: 12px var(--font-mono);
+  color: var(--instrument-muted);
+}
+.file-tab[aria-pressed=true] { background: #222327; box-shadow: inset 0 2px var(--teal); color: white; }
+.source-panel button:hover, .source-panel button[aria-pressed=true] svg { color: var(--teal); }
+.source-panel :focus-visible { outline-color: var(--teal); outline-offset: -2px; }
+.source-host { min-height: 0; flex: 1; }
+.source-host .cm-editor { height: 100%; background: #202124; }
+.source-host .cm-scroller { font: 14px/1.75 var(--font-mono); overflow: auto; }
+.source-host .cm-content { padding-block: 14px; caret-color: var(--teal); }
+.source-host .cm-gutters { background: #202124; color: #93969e; padding-right: 10px; }
+.source-host .cm-activeLine, .source-host .cm-activeLineGutter { background: #ffffff08; }
+.source-host .cm-placeholder { color: #a1a2a7; }
+.code-workspace .panel .grid { grid-template-columns: minmax(0,1fr); }
+@media (width < 80rem) {
+  .source-panel { height: max(430px, 62dvh); }
+  .code-workspace .panel { max-height: 38dvh; }
 }

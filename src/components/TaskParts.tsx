@@ -1,96 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Pause, Play, Square, Trash2, Timer as TimerIcon } from 'lucide-react'
 import { useApp } from '../data/AppData'
 import { formatDate, formatSeconds, relativeDays } from '../domain/dates'
 import { RESULT_LABEL } from '../domain/reviews'
 import { STATUS_LABEL } from '../domain/status'
 import { CATALOG_TOPICS } from '../domain/topics'
 import type { AttemptResult, Task, TaskStatus } from '../domain/types'
-import { elapsed, timer, useTick, useTimerState } from './timer'
+import { elapsed, useTimerState } from './timer'
 import { cx } from '../ui/ui'
-
-// ---------- Timer (instrument panel) ----------
-export function TimerPanel({ task }: { task: Task }) {
-  const { actions } = useApp()
-  const t = useTimerState()
-  const mine = t?.taskId === task.id
-  const running = mine && !!t?.startedAt
-  useTick(running)
-  const secs = mine ? elapsed(t) : 0
-  const [manual, setManual] = useState('')
-  const [logged, setLogged] = useState<string | null>(null)
-  const otherRunning = !!t && !mine
-  const slot = task.minutes * 60
-  const over = secs > slot
-  return (
-    <div className="rounded-md bg-instrument p-4 text-instrument-text">
-      <div className="flex flex-wrap items-center gap-3">
-        <TimerIcon size={15} strokeWidth={1.75} aria-hidden className="text-instrument-muted" />
-        <div className="min-w-[7ch] font-mono text-[1.75rem] font-normal tracking-tight tabular-nums" aria-live="off" role="timer" aria-label="Elapsed study time">
-          {formatSeconds(secs)}
-        </div>
-        <div className="font-mono text-[0.6875rem] text-instrument-muted">
-          of {task.minutes} min slot {over && <span className="ml-1 rounded-[2px] bg-amber px-1 text-on-amber">over by {formatSeconds(secs - slot)}</span>}
-        </div>
-        <div className="ml-auto flex gap-1.5">
-          {!running ? (
-            <button className="ikey" onClick={() => timer.start(task.id)} disabled={otherRunning} title={otherRunning ? 'Another task’s timer is running' : undefined}>
-              <Play size={13} aria-hidden /> {mine ? 'Resume' : 'Start timer'}
-            </button>
-          ) : (
-            <button className="ikey" onClick={() => timer.pause()}>
-              <Pause size={13} aria-hidden /> Pause
-            </button>
-          )}
-          {mine && (
-            <>
-              <button
-                className="ikey"
-                onClick={async () => {
-                  const r = timer.stop()
-                  if (r && r.seconds >= 30) {
-                    await actions.logSession(task.id, r.seconds, r.firstStart, Date.now())
-                    setLogged(`Logged ${formatSeconds(r.seconds)}`)
-                  } else setLogged('Under 30 seconds — not logged')
-                }}
-              >
-                <Square size={12} aria-hidden /> Stop & log
-              </button>
-              <button className="ikey w-[1.875rem] justify-center px-0 text-instrument-muted" aria-label="Discard timer" onClick={() => timer.discard()}>
-                <Trash2 size={13} />
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-instrument-rule pt-3 font-mono text-[0.6875rem] text-instrument-muted">
-        <label htmlFor={`manual-${task.id}`}>Or log minutes</label>
-        <input
-          id={`manual-${task.id}`}
-          inputMode="numeric"
-          className="h-8 w-16 rounded-[3px] border border-instrument-rule bg-[oklch(8%_0_0)] px-2 font-mono text-sm text-instrument-text outline-none focus:border-[oklch(70%_0.12_188)]"
-          value={manual}
-          onChange={(e) => setManual(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
-        />
-        <button
-          className="ikey"
-          disabled={!manual || Number(manual) < 1 || Number(manual) > 600}
-          onClick={async () => {
-            await actions.logSession(task.id, Number(manual) * 60)
-            setLogged(`Logged ${manual} min`)
-            setManual('')
-          }}
-        >
-          Log
-        </button>
-        <span aria-live="polite" className="text-instrument-text">
-          {logged}
-        </span>
-        <span className="ml-auto">Timers never mark a task done.</span>
-      </div>
-    </div>
-  )
-}
 
 // ---------- Attempt outcome ----------
 const MISTAKES = ['Wrong approach', 'Missed edge case', 'Bug in code', 'Too slow (complexity)', 'Forgot API or syntax', 'Misread the problem', 'Other']
@@ -255,7 +171,7 @@ export function SavedText({ task, field, label, placeholder, multiline = true, t
 
 // ---------- Difficulty feedback ----------
 export function DifficultyFeedback({ task }: { task: Task }) {
-  const { states, actions } = useApp()
+  const { states, actions, plan } = useApp()
   const cur = states[task.id]?.difficulty ?? null
   const opts = [
     { v: 'easy', label: 'Too easy' },
@@ -274,7 +190,7 @@ export function DifficultyFeedback({ task }: { task: Task }) {
           </button>
         ))}
       </div>
-      <p className="hint mt-1">Your rating is kept separate from recorded outcomes.</p>
+      <p className="hint mt-1">{plan?.adaptive ? 'Too hard adds a practice review in two days.' : 'Your rating is kept separate from recorded outcomes.'}</p>
     </div>
   )
 }

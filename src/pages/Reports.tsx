@@ -36,6 +36,7 @@ export default function ReportsPage() {
           </>
         }
       >
+        <Link className="btn" to="/journal">Daily journal</Link>
         <div className="segmented" role="group" aria-label="Date range">
           {(
             [
@@ -294,7 +295,7 @@ function ActivityCalendar({ window }: { window: Window }) {
                 .sort(([a], [b]) => b.localeCompare(a))
                 .map(([d, a]) => (
                   <tr key={d}>
-                    <td>{formatDate(d, 'weekday')}</td>
+                    <td><Link className="link" to={'/journal/' + d}>{formatDate(d, 'weekday')}</Link></td>
                     <td className="num">{Math.round(a.seconds / 60)}</td>
                     <td className="num">{a.completions}</td>
                     <td className="num">{a.attempts}</td>
@@ -305,7 +306,7 @@ function ActivityCalendar({ window }: { window: Window }) {
         </div>
       ) : (
         <div className="relative overflow-x-auto">
-          <div className="flex gap-[3px]" role="img" aria-label={`Activity calendar: ${activeDays.length} active days between ${formatDate(start)} and ${formatDate(end)}. Use the table view for details.`}>
+          <div className="flex gap-[3px]" role="group" aria-label={`Activity calendar: ${activeDays.length} active days between ${formatDate(start)} and ${formatDate(end)}. Use the table view for details.`}>
             <div className="mr-1 grid grid-rows-7 gap-[3px] text-[0.625rem] text-ink-3">
               {['Mon', '', 'Wed', '', 'Fri', '', 'Sun'].map((d, i) => (
                 <span key={i} className="h-[13px] leading-[13px]">
@@ -316,7 +317,7 @@ function ActivityCalendar({ window }: { window: Window }) {
             {weeks.map((wk) => (
               <div key={wk[0]} className="grid grid-rows-7 gap-[3px]">
                 {wk.map((d) => (
-                  <span
+                  <Link to={'/journal/' + d} aria-label={'Journal for ' + formatDate(d, 'weekday')} hidden={d > end}
                     key={d}
                     onMouseEnter={() => setHover(d)}
                     onMouseLeave={() => setHover(null)}

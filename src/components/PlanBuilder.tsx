@@ -77,12 +77,25 @@ export function MinutesPicker({ value, onChange, idPrefix }: { value: number; on
 }
 
 /** Template path: original sequence with a start-date choice and a finish date shown before saving. */
+export function AdaptiveOption({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-md border border-rule-strong bg-raised p-4">
+      <input type="checkbox" className="mt-1 size-4 shrink-0 accent-[var(--ink)]" checked={value} onChange={e => onChange(e.target.checked)} />
+      <span>
+        <strong className="block font-semibold">Adaptive schedule</strong>
+        <span className="text-sm text-ink-2">Carry missed work forward, skip blocks finished early and prioritize due retries within your study hours. Keep rest days and manual moves.</span>
+      </span>
+    </label>
+  )
+}
+
 export function TemplatePlanForm({ onSubmit, busy, submitLabel = 'Start the 40-week plan' }: { onSubmit: (p: PlanInput) => void; busy: boolean; submitLabel?: string }) {
   const { template, today, workbookTasks } = useApp()
   const original = template.startMonday
   const tomorrow = addDays(today, 1)
   const [choice, setChoice] = useState<'original' | 'today' | 'tomorrow' | 'chosen'>(original >= today ? 'original' : 'today')
   const [chosen, setChosen] = useState<DateKey>(addDays(today, 2))
+  const [adaptive, setAdaptive] = useState(true)
   const [studyDays, setStudyDays] = useState([1, 2, 3, 4, 5, 6])
   const [minutes, setMinutes] = useState(150)
   const [tz, setTz] = useState(template.timezone)
@@ -102,7 +115,7 @@ export function TemplatePlanForm({ onSubmit, busy, submitLabel = 'Start the 40-w
       onSubmit={(e) => {
         e.preventDefault()
         if (!studyDays.length || chosenInvalid) return
-        onSubmit({ mode: 'template', name: '40-week plan', startDate: start, studyDays, dailyMinutes: minutes, timezone: tz, sundayOptional: sunday })
+        onSubmit({ adaptive, mode: 'template', name: '40-week plan', startDate: start, studyDays, dailyMinutes: minutes, timezone: tz, sundayOptional: sunday })
       }}
     >
       <fieldset>
@@ -120,6 +133,7 @@ export function TemplatePlanForm({ onSubmit, busy, submitLabel = 'Start the 40-w
           )}
         </div>
       </fieldset>
+      <AdaptiveOption value={adaptive} onChange={setAdaptive} />
       <DaysPicker value={studyDays} onChange={setStudyDays} idPrefix="tpl" />
       <MinutesPicker value={minutes} onChange={setMinutes} idPrefix="tpl" />
       <div className="grid gap-4 sm:grid-cols-2">
@@ -182,6 +196,7 @@ export function CustomPlanForm({ onSubmit, busy }: { onSubmit: (p: PlanInput, ne
   const [goal, setGoal] = useState('Backend-focused full-stack roles and SDE interviews')
   const [language, setLanguage] = useState('Java')
   const [prefs, setPrefs] = useState<string[]>(['video', 'reading', 'exercise'])
+  const [adaptive, setAdaptive] = useState(true)
   const [studyDays, setStudyDays] = useState([1, 2, 3, 4, 5, 6])
   const [minutes, setMinutes] = useState(90)
   const [tz, setTz] = useState(app.profile?.timezone ?? detectTimeZone())
@@ -273,6 +288,7 @@ export function CustomPlanForm({ onSubmit, busy }: { onSubmit: (p: PlanInput, ne
             </ol>
           )}
         </div>
+        <AdaptiveOption value={adaptive} onChange={setAdaptive} />
         <div className="flex flex-wrap justify-end gap-2">
           <button className="btn" onClick={() => setStep('edit')}>
             Back to edit
@@ -282,7 +298,7 @@ export function CustomPlanForm({ onSubmit, busy }: { onSubmit: (p: PlanInput, ne
             disabled={busy || topics.length === 0}
             onClick={() =>
               onSubmit(
-                { mode: 'custom', name: topics.length <= 2 ? `Custom: ${topics.join(' + ')}` : `Custom: ${topics.length} topics`, startDate: start, studyDays, dailyMinutes: minutes, timezone: tz, sundayOptional: !studyDays.includes(0), topics, subtopics, goal, language, resourcePrefs: prefs, priorities, levels },
+                { adaptive, mode: 'custom', name: topics.length <= 2 ? `Custom: ${topics.join(' + ')}` : `Custom: ${topics.length} topics`, startDate: start, studyDays, dailyMinutes: minutes, timezone: tz, sundayOptional: !studyDays.includes(0), topics, subtopics, goal, language, resourcePrefs: prefs, priorities, levels },
                 unknown,
               )
             }

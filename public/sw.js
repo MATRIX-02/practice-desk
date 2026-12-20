@@ -1,7 +1,7 @@
 /* Practice Desk service worker: offline app shell, notification clicks and best-effort
    background reminders (Periodic Background Sync, Android Chrome with the app installed).
    No push server is used. Firebase/Google requests are never intercepted. */
-const VERSION = 'pd-v3'
+const VERSION = 'pd-v4'
 // "/" locally, "/practice-desk/" on GitHub Pages: derived from where the worker is registered.
 const BASE = new URL(self.registration.scope).pathname
 const SHELL = `${VERSION}-shell`

@@ -1,88 +1,102 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useAuth } from '../data/auth'
 
-// One optional study timer at a time, persisted per user so a refresh does not lose it.
-// A timer never completes a task: stopping it only offers to log a study session.
-
+// A running or paused session belongs to one account on this device.
 export interface TimerState {
   taskId: string
-  startedAt: number | null // running since (epoch ms) or null when paused
+  reviewId?: string
+  goal: number // minutes, independent of the curriculum budget
+  startedAt: number | null
   accumulated: number // seconds before the current run
   firstStart: number
 }
 
-const KEY = 'pd:timer'
-const listeners = new Set<() => void>()
-let cache: TimerState | null | undefined
-
-function read(): TimerState | null {
-  if (cache !== undefined) return cache
-  try {
-    cache = JSON.parse(localStorage.getItem(KEY) || 'null')
-  } catch {
-    cache = null
-  }
-  return cache ?? null
-}
-
-function write(s: TimerState | null) {
-  cache = s
-  if (s) localStorage.setItem(KEY, JSON.stringify(s))
-  else localStorage.removeItem(KEY)
-  listeners.forEach((l) => l())
-}
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => {
-    if (e.key === KEY) {
-      cache = undefined
-      listeners.forEach((l) => l())
-    }
-  })
-}
-
-export const timer = {
-  start(taskId: string) {
-    const cur = read()
-    if (cur && cur.taskId === taskId) {
-      if (!cur.startedAt) write({ ...cur, startedAt: Date.now() })
-      return
-    }
-    write({ taskId, startedAt: Date.now(), accumulated: 0, firstStart: Date.now() })
-  },
-  pause() {
-    const cur = read()
-    if (cur?.startedAt) write({ ...cur, accumulated: cur.accumulated + (Date.now() - cur.startedAt) / 1000, startedAt: null })
-  },
-  /** Stop and return the elapsed seconds; the caller decides whether to log a session. */
-  stop(): { taskId: string; seconds: number; firstStart: number } | null {
-    const cur = read()
-    if (!cur) return null
-    const seconds = cur.accumulated + (cur.startedAt ? (Date.now() - cur.startedAt) / 1000 : 0)
-    write(null)
-    return { taskId: cur.taskId, seconds, firstStart: cur.firstStart }
-  },
-  discard() {
-    write(null)
-  },
-  clearAll() {
-    write(null)
-  },
-}
-
 export function elapsed(s: TimerState | null, now = Date.now()): number {
   if (!s) return 0
-  return s.accumulated + (s.startedAt ? (now - s.startedAt) / 1000 : 0)
+  return s.accumulated + (s.startedAt === null ? 0 : Math.max(0, now - s.startedAt) / 1000)
 }
 
-export function useTimerState(): TimerState | null {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb)
-      return () => listeners.delete(cb)
+export function sessionPath(t: TimerState) {
+  const review = t.reviewId ? '?review=' + encodeURIComponent(t.reviewId) : ''
+  return `/practice/${t.taskId}${review}`
+}
+
+function parseTimer(snapshot: string | null): TimerState | null {
+  try {
+    const t = JSON.parse(snapshot || 'null')
+    if (typeof t?.taskId !== 'string' || !Number.isFinite(t.goal) || t.goal <= 0 ||
+      !Number.isFinite(t.firstStart) || !Number.isFinite(t.accumulated) ||
+      (t.startedAt !== null && !Number.isFinite(t.startedAt))) return null
+    return t
+  } catch {
+    return null
+  }
+}
+
+export function createTimer(uid: string) {
+  const key = 'pd:timer:' + uid
+  function snapshot() {
+    try {
+      return localStorage.getItem(key)
+    } catch {
+      return null
+    }
+  }
+
+  const read = () => parseTimer(snapshot())
+
+  function write(s: TimerState | null) {
+    if (s) localStorage.setItem(key, JSON.stringify(s))
+    else localStorage.removeItem(key)
+    window.dispatchEvent(new Event(key))
+  }
+
+  return {
+    subscribe(cb: () => void) {
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === key || e.key === null) cb()
+      }
+      window.addEventListener('storage', onStorage)
+      window.addEventListener(key, cb)
+      return () => {
+        window.removeEventListener('storage', onStorage)
+        window.removeEventListener(key, cb)
+      }
     },
+    snapshot,
     read,
-    () => null,
-  )
+    start(taskId: string, goal: number, reviewId?: string) {
+      const cur = read()
+      const now = Date.now()
+      if (!cur) write({ taskId, goal, reviewId, startedAt: now, accumulated: 0, firstStart: now })
+      else if (cur.taskId === taskId && cur.startedAt === null) write({ ...cur, startedAt: now })
+    },
+    pause(taskId: string) {
+      const cur = read()
+      if (cur?.taskId === taskId && cur.startedAt !== null) write({ ...cur, accumulated: elapsed(cur), startedAt: null })
+    },
+    stop(taskId: string) {
+      const cur = read()
+      if (cur?.taskId !== taskId) return null
+      const seconds = elapsed(cur)
+      write(null)
+      return { seconds, firstStart: cur.firstStart }
+    },
+    clearAll() {
+      write(null)
+    },
+  }
+}
+
+export function useTimer() {
+  const uid = useAuth().user!.uid
+  return useMemo(() => createTimer(uid), [uid])
+}
+
+export function useTimerState() {
+  const timer = useTimer()
+  const snapshot = useSyncExternalStore(timer.subscribe, timer.snapshot, () => null)
+  return useMemo(() => parseTimer(snapshot), [snapshot])
 }
 
 /** Re-render every second while a timer runs. */

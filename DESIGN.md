@@ -128,7 +128,7 @@ Display lines are set thin and condensed in Alumni Sans, as in the site's headli
 - Achromatic paper (oklch 97.8%) with white raised panels and grey recessed tracks.
 - Solid-ink primary buttons; white buttons with a dark 1px edge at a 3px radius.
 - No dot indicators: selected states are solid fills or raised pills, and status uses an icon with a word.
-- Teal appears only in the focus ring and the 3D terrain; gold appears only as highlight chips and review states.
+- Teal marks keyboard focus and timer activity. Gold highlights today, the next task, reviews and the dial pointer.
 - Thin Alumni Sans page titles and a tracked uppercase wordmark.
 - Mono metadata beneath headings, never above them.
 
@@ -140,8 +140,8 @@ A restrained, achromatic palette with two lit accents, each with one job.
 - **Ink** (oklch 20% 0 0): primary buttons, checked checkboxes, selected cards, completed calendar cells and meter fills.
 
 ### Secondary
-- **Patina** (oklch 70% 0.12 188): the focus halo and the terrain's today pin. **Patina Deep** (43%) is the focus ring and state text.
-- **Kinpaku** (oklch 84% 0.19 80.46): highlight chips (Today, Next up, Retry, Demo mode), the Revisit LED and gold terrain columns. It is never used as a button. Text on gold is **On Kinpaku** (14%).
+- **Patina** (oklch 70% 0.12 188): the focus halo and the timer scale. **Patina Deep** (43%) is the focus ring and state text.
+- **Kinpaku** (oklch 84% 0.19 80.46): highlight chips (Today, Next up, Retry, Demo mode), the Revisit status and the timer pointer. It is never used as a button. Text on gold is **On Kinpaku** (14%).
 
 ### Neutral
 - **Paper** (97.8%) is the page. **Paper Raised** (99.5%) is used for rows, panels and fields. **Paper Deep** (95%) is for inset groups such as filter bars and empty states. **Track** (92%) is for recessed pill tracks, meters, inline code and tags.
@@ -171,9 +171,9 @@ A restrained, achromatic palette with two lit accents, each with one job.
 
 ## Layout
 
-- Structure follows threeui.com's simplicity: a 224px paper sidebar with a plain list (the active item is a raised pill). The footer holds Settings, the profile with sign-out, then the save status and the theme switch, a 1200px content cap and 32px padding at `lg`.
-- Fewer boxes: the Today checklist is one divided list, and the rail is plain sections split by hairlines.
-- Today uses a two-column grid (`minmax(0,2fr) / minmax(17rem,1fr)`); at 390px the checklist stacks above the rail.
+- Structure follows threeui.com's simplicity: a paper sidebar with Quick find above a list of destinations. The footer holds Settings, the profile with sign-out, then the save status and the theme switch, a 1200px content cap and 32px padding at `lg`.
+- Today places the week above a list of task rows. The timer heads the rail, with plain sections split by hairlines below.
+- Today uses a flexible checklist and a 278–324px rail. On phones the timer sits between the week and checklist. Reviews and streaks follow the tasks.
 - Below 1024px there is a sticky paper/92% blurred header with the wordmark and avatar menu, plus a five-item bottom bar with an LED above the active icon.
 - Rhythm: 10px between rows, 20px panel padding, 24px between sections, with more space above a heading than below it.
 
@@ -207,9 +207,9 @@ Hover darkens the edge to ink; press scales to 0.97. Disabled is 45% opacity. Fo
 
 **Chips:** outlined pills; pressed chips fill solid ink with white text (gold fill for assisted outcomes).
 
-**Task row (signature):** a row in one divided list, containing the keycap checkbox, the heading (with an inline gold "Next up" chip), source lines, a mono metadata line, topic and pattern, the resource action plus a grey mono range chip (`8:55:51 to 9:05:29`), and the requirement line. An LED status pill sits at the right. The next row gets the dark edge and lift-1, and its resource button is solid ink.
+**Task row (signature):** a bordered row in the daily checklist, containing the keycap checkbox, the heading (with an inline gold "Next up" chip), source lines, a mono metadata line, topic and pattern, the resource action plus a grey mono range chip (`8:55:51 to 9:05:29`), and the requirement line. An LED status pill sits at the right. The next row gets the dark edge and lift-1, and its resource button is solid ink.
 
-**Instrument panel (signature):** the timer, set in terminal black with a mono readout, instrument keycaps and a recessed minutes field. It always says "Timers never mark a task done."
+**Instrument panel (signature):** the timer, set in terminal black with a knurled ring, mono readout and preset keys. The centre toggles timing. The ring sets a goal before starting and shows progress while timing.
 
 **Status pill:** a pill with an icon and a word: To do (outline, circle), Started (edge, dashed circle), Revisit (gold fill, retry icon), Done (ink fill, check).
 
@@ -219,10 +219,10 @@ Hover darkens the edge to ink; press scales to 0.97. Disabled is 45% opacity. Fo
 
 ### Do:
 - **Do** keep the page achromatic: paper (oklch 97.8%), ink (20%) and greys.
-- **Do** keep teal to the focus ring and the terrain, and gold to highlight chips and review states.
+- **Do** keep teal to the focus ring and the timer, and gold to highlight chips and review states.
 - **Do** set page titles in thin Alumni Sans and metadata in JetBrains Mono beneath the heading.
 - **Do** use solid ink for the one primary action in a region, bordered buttons for secondary actions and text links for tertiary ones.
-- **Do** keep 3D (the Study Terrain) functional: every column is a real day, every colour carries a status, and the same data is in the Weeks list.
+- **Do** use 3D for the adjustable focus dial. Keep keyboard and pointer controls usable with the SVG fallback and reduced motion.
 - **Do** build the dark theme from the instrument palette (17 / 21.5 / 14.5% neutral).
 
 ### Don't:

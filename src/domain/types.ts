@@ -117,7 +117,7 @@ export interface Session {
   localDate: DateKey
 }
 
-export type ReviewStage = 'retry' | 'recall7' | 'recall21'
+export type ReviewStage = 'practice' | 'retry' | 'recall7' | 'recall21'
 export interface Review {
   id: string
   taskId: string
@@ -136,6 +136,8 @@ export interface Review {
 }
 
 export interface Plan {
+  adaptive?: boolean
+  originalFinish?: DateKey
   id: string
   mode: 'template' | 'custom'
   name: string
@@ -200,7 +202,30 @@ export interface Profile {
   repoUrl?: string
   levels?: Record<string, Level>
   waivers?: Record<string, boolean>
+  preferences?: { github?: GitHubSyncPrefs } & Record<string, unknown>
   createdAt?: number
 }
 
 export type Level = 'new' | 'some' | 'comfortable' | 'strong'
+
+// Evidence is append-only. Replacing a task's current link leaves older entries intact.
+export interface JournalEntry {
+  id: string
+  kind: 'completion' | 'watched' | 'commit'
+  taskId: string
+  localDate: DateKey
+  title: string
+  topic: string
+  boundary?: string
+  url?: string
+  files?: string[]
+  message?: string
+  createdAt: number
+}
+
+/** Auto-save to GitHub (Settings). The token itself never leaves the device. */
+export interface GitHubSyncPrefs {
+  enabled: boolean
+  repo: string // owner/name
+  layout: 'topic' | 'week'
+}

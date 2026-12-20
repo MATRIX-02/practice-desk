@@ -113,3 +113,18 @@ describe('field validation', () => {
     await assertFails(setDoc(doc(db, 'users', B, 'attempts', 'a4'), { taskId: 't', problemId: 'p', result: 'lucky', localDate: '2026-12-24', createdAt: serverTimestamp() }))
   })
 })
+
+describe('journal privacy', () => {
+  it('only the owner can create or remove entries and cannot overwrite an existing entry', async () => {
+    const owner = env.authenticatedContext(B).firestore()
+    const other = env.authenticatedContext(A).firestore()
+    const entry = doc(owner, 'users', B, 'journal', 'j1')
+    const data = { kind: 'commit', taskId: 'task', title: 'A build', topic: 'Java', localDate: '2026-12-21', createdAt: serverTimestamp(), files: ['Main.java'] }
+    await assertSucceeds(setDoc(entry, data))
+    await assertFails(getDoc(doc(other, 'users', B, 'journal', 'j1')))
+    await assertFails(setDoc(doc(other, 'users', B, 'journal', 'j2'), data))
+    await assertFails(updateDoc(entry, { title: 'Overwritten' }))
+    await assertFails(setDoc(doc(owner, 'users', B, 'journal', 'j2'), { ...data, token: 'forbidden' }))
+    await assertSucceeds(deleteDoc(entry))
+  })
+})

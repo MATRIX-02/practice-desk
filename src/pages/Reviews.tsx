@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Eye, RotateCcw } from 'lucide-react'
+import { useSelection } from '../ui/motion'
 import { useApp } from '../data/AppData'
 import { problemName, titleLines } from '../domain/curriculum'
 import { formatDate, relativeDays } from '../domain/dates'
@@ -20,10 +21,11 @@ export default function ReviewsPage() {
   const [filter, setFilter] = useState<ReviewFilter>(counts.overdue ? 'overdue' : counts.today ? 'today' : 'upcoming')
   const [revealed, setRevealed] = useState<Set<string>>(new Set())
   const list = reviews.filter((r) => reviewBucket(r, today) === filter).sort((a, b) => (filter === 'resolved' ? b.dueDate.localeCompare(a.dueDate) : a.dueDate.localeCompare(b.dueDate)))
+  const tabs = useSelection<HTMLDivElement>(filter)
   return (
     <div>
       <PageHeader title="Reviews" sub="Retries come two days after a hint, a viewed solution or a miss. Recall checks at 7 and 21 days are optional." />
-      <div className="mt-5 segmented" role="tablist" aria-label="Review filter">
+      <div className="mt-5 segmented sliding-nav" ref={tabs} role="tablist" aria-label="Review filter">
         {FILTERS.map((f) => (
           <button key={f.v} role="tab" className="tab" aria-selected={filter === f.v} onClick={() => setFilter(f.v)}>
             {f.label}
@@ -65,7 +67,7 @@ export default function ReviewsPage() {
                         </dd>
                       </div>
                       <div>
-                        <dt className="inline text-ink-3">First attempt: </dt>
+                        <dt className="inline text-ink-3">{r.stage === 'practice' ? 'Rated too hard' : 'First attempt'} </dt>
                         <dd className="inline tabular-nums">{r.originDate ? formatDate(r.originDate, 'weekday') : '—'}</dd>
                       </div>
                     </dl>

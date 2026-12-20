@@ -4,7 +4,7 @@ import { ArrowLeft, X } from 'lucide-react'
 import { useApp, type PlanInput } from '../data/AppData'
 import { formatDate, formatMinutes, WEEKDAY_SHORT } from '../domain/dates'
 import type { DateKey, Plan } from '../domain/types'
-import { CustomPlanForm, DaysPicker, MinutesPicker, TemplatePlanForm } from '../components/PlanBuilder'
+import { AdaptiveOption, CustomPlanForm, DaysPicker, MinutesPicker, TemplatePlanForm } from '../components/PlanBuilder'
 import { DiffView, useProposal } from '../components/SchedulePreview'
 import { PageHeader } from '../ui/ui'
 
@@ -12,6 +12,7 @@ export default function CustomizePage() {
   const app = useApp()
   const { plan, actions, today } = app
   const navigate = useNavigate()
+  const [adaptive, setAdaptive] = useState(!!plan?.adaptive)
   const [minutes, setMinutes] = useState(plan?.dailyMinutes ?? 150)
   const [days, setDays] = useState<number[]>(plan?.studyDays ?? [1, 2, 3, 4, 5, 6])
   const [paused, setPaused] = useState<DateKey[]>(plan?.pausedDates ?? [])
@@ -23,7 +24,7 @@ export default function CustomizePage() {
   const diff = useProposal(change ? { plan: change } : null)
   if (!plan) return null
 
-  const dirty = minutes !== plan.dailyMinutes || days.join() !== plan.studyDays.join() || paused.join() !== plan.pausedDates.join()
+  const dirty = adaptive !== !!plan.adaptive || minutes !== plan.dailyMinutes || days.join() !== plan.studyDays.join() || paused.join() !== plan.pausedDates.join()
   const addPause = () => {
     if (pauseTo < pauseFrom || pauseFrom < today) return
     const out = new Set(paused)
@@ -52,6 +53,7 @@ export default function CustomizePage() {
         <h2 id="avail-h" className="text-base font-semibold">
           Weekly availability
         </h2>
+        <AdaptiveOption value={adaptive} onChange={setAdaptive} />
         <MinutesPicker value={minutes} onChange={setMinutes} idPrefix="cz" />
         <DaysPicker value={days} onChange={setDays} idPrefix="cz" />
         <div>
@@ -80,13 +82,14 @@ export default function CustomizePage() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button className="btn btn-primary" disabled={!dirty || days.length === 0} onClick={() => setChange({ dailyMinutes: minutes, studyDays: days, pausedDates: paused })}>
+          <button className="btn btn-primary" disabled={!dirty || days.length === 0} onClick={() => setChange({ adaptive, dailyMinutes: minutes, studyDays: days, pausedDates: paused })}>
             Preview changes
           </button>
           {dirty && (
             <button
               className="btn btn-ghost"
               onClick={() => {
+                setAdaptive(!!plan.adaptive)
                 setMinutes(plan.dailyMinutes)
                 setDays(plan.studyDays)
                 setPaused(plan.pausedDates)
@@ -102,7 +105,7 @@ export default function CustomizePage() {
         </div>
         {change && diff && (
           <div className="rounded-md border border-rule bg-raised p-4">
-            <h3 className="mb-3 text-sm font-semibold">Preview: {formatMinutes(plan.dailyMinutes)} → {formatMinutes(change.dailyMinutes ?? plan.dailyMinutes)} a day</h3>
+            <h3 className="mb-3 text-sm font-semibold">{change.adaptive ? 'Adaptive schedule' : 'Fixed schedule'} · {formatMinutes(change.dailyMinutes ?? plan.dailyMinutes)} a day</h3>
             <DiffView diff={diff} />
             <div className="mt-4 flex justify-end gap-2 border-t border-rule pt-3">
               <button className="btn" onClick={() => setChange(null)}>

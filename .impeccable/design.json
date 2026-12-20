@@ -203,7 +203,7 @@
    "Achromatic paper (oklch 97.8%) with white raised panels and grey recessed tracks.",
    "Solid-ink primary buttons; white buttons with a dark 1px edge at a 3px radius.",
    "No dot indicators: selected states are solid fills or raised pills, and status uses an icon with a word.",
-   "Teal appears only in the focus ring and the 3D terrain; gold appears only as highlight chips and review states.",
+   "Teal marks keyboard focus and timer activity. Gold highlights today, the next task, reviews and the dial pointer.",
    "Thin Alumni Sans page titles and a tracked uppercase wordmark.",
    "Mono metadata beneath headings, never above them."
   ],
@@ -231,10 +231,10 @@
   ],
   "dos": [
    "**Do** keep the page achromatic: paper (oklch 97.8%), ink (20%) and greys.",
-   "**Do** keep teal to the focus ring and the terrain, and gold to highlight chips and review states.",
+   "**Do** keep teal to the focus ring and the timer, and gold to highlight chips and review states.",
    "**Do** set page titles in thin Alumni Sans and metadata in JetBrains Mono beneath the heading.",
    "**Do** use solid ink for the one primary action in a region, bordered buttons for secondary actions and text links for tertiary ones.",
-   "**Do** keep 3D (the Study Terrain) functional: every column is a real day, every colour carries a status, and the same data is in the Weeks list.",
+   "**Do** use 3D for the adjustable focus dial. Keep keyboard and pointer controls usable with the SVG fallback and reduced motion.",
    "**Do** build the dark theme from the instrument palette (17 / 21.5 / 14.5% neutral)."
   ],
   "donts": [

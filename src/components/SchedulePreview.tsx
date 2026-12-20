@@ -3,12 +3,12 @@ import { ArrowRight } from 'lucide-react'
 import { useApp } from '../data/AppData'
 import { titleLines } from '../domain/curriculum'
 import { formatDate, formatMinutes } from '../domain/dates'
-import { buildSchedule, diffSchedules, pastDaysToFreeze, type ScheduleDiff } from '../domain/schedule'
+import { buildSchedule, diffSchedules, minutesOn, pastDaysToFreeze, type ScheduleDiff } from '../domain/schedule'
 import type { DateKey, Plan, TaskState } from '../domain/types'
 
 /** Compute the schedule that a change would produce, without writing anything. */
 export function useProposal(change: { plan?: Partial<Plan>; moves?: { taskIds: string[]; to: DateKey | null } } | null): ScheduleDiff | null {
-  const { plan, planTasks, frozenDays, states, schedule, today, taskById } = useApp()
+  const { plan, planTasks, frozenDays, states, schedule, today, taskById, reviews } = useApp()
   return useMemo(() => {
     if (!change || !plan || !schedule) return null
     const frozen = [...frozenDays, ...pastDaysToFreeze(schedule, today)]
@@ -21,9 +21,11 @@ export function useProposal(change: { plan?: Partial<Plan>; moves?: { taskIds: s
       nextStates = { ...states }
       for (const id of change.moves.taskIds) nextStates[id] = { ...(states[id] ?? { status: 'todo' }), movedTo: change.moves.to }
     }
-    const next = buildSchedule({ tasks: planTasks, plan: nextPlan, frozenDays: frozen, states: nextStates })
-    return diffSchedules(schedule, next, taskById, today)
-  }, [change, plan, planTasks, frozenDays, states, schedule, today, taskById])
+    const next = buildSchedule({ tasks: planTasks, plan: nextPlan, frozenDays: frozen, states: nextStates, today, reviews })
+    const diff = diffSchedules(schedule, next, taskById, today)
+    if (change.moves?.to) diff.targetMinutes = minutesOn(next, change.moves.to, taskById)
+    return diff
+  }, [change, plan, planTasks, frozenDays, states, schedule, today, taskById, reviews])
 }
 
 export function DiffView({ diff, limit = 12 }: { diff: ScheduleDiff; limit?: number }) {

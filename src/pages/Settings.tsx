@@ -10,9 +10,11 @@ import type { CustomResource, CustomTopic, Level } from '../domain/types'
 import { timeZones } from '../components/PlanBuilder'
 import { Dialog, Field, PageHeader, cx } from '../ui/ui'
 import { NotificationsSection } from '../components/NotificationsSettings'
-import { timer } from '../components/timer'
+import { GitHubSettings } from '../code/GitHubSettings'
+import { useTimer } from '../components/timer'
 
 export default function SettingsPage() {
+  const timer = useTimer()
   const { user, logout, demo } = useAuth()
   const app = useApp()
   const navigate = useNavigate()
@@ -106,6 +108,7 @@ export default function SettingsPage() {
         )}
       </Section>
 
+      <GitHubSettings />
       <NotificationsSection />
       <LevelsSection />
       <TopicsSection />
@@ -427,7 +430,8 @@ function ResourcesSection() {
 }
 
 function ClearProgressSection() {
-  const { states, attempts, reviews, sessions, frozenDays, plan, actions, today } = useApp()
+  const timer = useTimer()
+  const { states, journal, attempts, reviews, sessions, frozenDays, plan, actions, today } = useApp()
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
   const [restart, setRestart] = useState(false)
@@ -437,6 +441,7 @@ function ClearProgressSection() {
     [Object.values(states).filter((x) => x.status === 'done').length, 'completed tasks'],
     [Object.keys(states).length, 'task records (statuses, notes, moves)'],
     [attempts.length, 'attempts'],
+    [journal.length, 'journal entries'],
     [reviews.length, 'reviews'],
     [sessions.length, 'logged study sessions'],
     [frozenDays.length, 'frozen history days'],
@@ -445,7 +450,7 @@ function ClearProgressSection() {
   return (
     <Section title="Clear progress" id="clear">
       <p className="max-w-prose text-sm text-ink-2">
-        Start over without losing your setup. This deletes completions, statuses, notes, attempts, reviews, logged time and moved tasks. Your plan, topics, resources and settings stay. It cannot be undone.
+        This permanently deletes completions, statuses, notes, attempts, reviews, journal entries, logged time and moved tasks. It keeps your plan, topics, resources, settings and local code drafts. GitHub commits stay in your repository.
       </p>
       <button className="btn btn-danger mt-3" onClick={() => (setOpen(true), setTyped(''), setDone(null))} disabled={nothing}>
         Clear progress…

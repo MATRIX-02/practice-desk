@@ -168,6 +168,7 @@ export function reviewBucket(r: Review, today: DateKey): ReviewFilter {
 }
 
 export const STAGE_LABEL: Record<Review['stage'], string> = {
+  practice: 'Extra practice',
   retry: 'Retry',
   recall7: 'Recall · day 7',
   recall21: 'Recall · day 21',

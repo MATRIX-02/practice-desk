@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, Check, Eye, EyeOff, ListChecks } from 'lucide-react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
+import { ArrowLeft, Check, CodeXml, Eye, EyeOff, ListChecks } from 'lucide-react'
 import { useApp } from '../data/AppData'
 import { CODING_EXERCISES, DESIGN_PROMPTS, PROJECT_EXERCISES, RECALL_PROMPTS, practiceModeOf, type PracticeMode } from '../domain/content'
 import { titleLines } from '../domain/curriculum'
@@ -8,17 +8,19 @@ import { formatDate, formatMinutes } from '../domain/dates'
 import { RESULT_LABEL, STAGE_LABEL } from '../domain/reviews'
 import type { AttemptResult, Task } from '../domain/types'
 import { viewTask } from '../components/taskDisplay'
-import { AttemptPanel, DifficultyFeedback, SavedText, TimerPanel } from '../components/TaskParts'
+import { AttemptPanel, DifficultyFeedback, SavedText } from '../components/TaskParts'
+import { FocusTimer } from '../components/focus/FocusTimer'
 import { elapsed, useTimerState } from '../components/timer'
 import { CheckBox, CopyLink, Empty, ResourceLink, StatusBadge, cx } from '../ui/ui'
 
 const MODE_LABEL: Record<PracticeMode, string> = { coding: 'Coding', recall: 'Concept recall', design: 'System design', project: 'Project work', lesson: 'Lesson' }
 
 export default function PracticeSessionPage() {
+  const day = useLocation().state?.day
   const { taskId } = useParams()
   const [params] = useSearchParams()
   const reviewId = params.get('review') ?? undefined
-  const { taskById, states, reviews } = useApp()
+  const { taskById, states, reviews, actions } = useApp()
   const task = taskId ? taskById.get(taskId) : undefined
   if (!task)
     return (
@@ -30,9 +32,9 @@ export default function PracticeSessionPage() {
   const review = reviewId ? reviews.find((r) => r.id === reviewId) : undefined
   const v = viewTask(task, states[task.id])
   return (
-    <div className="max-w-4xl">
-      <Link to={review ? '/reviews' : '/practice'} className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
-        <ArrowLeft size={14} aria-hidden /> {review ? 'Reviews' : 'Practice'}
+    <div className="max-w-4xl xl:max-w-none">
+      <Link to={review ? '/reviews' : day ?? '/practice'} className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
+        <ArrowLeft size={14} aria-hidden /> {review ? 'Reviews' : day ? 'Back to checklist' : 'Practice'}
       </Link>
       <header className="mt-3 border-b border-rule pb-4">
         <h1 className="display text-[2.5rem] sm:text-[2.875rem]">{v.heading}</h1>
@@ -48,6 +50,9 @@ export default function PracticeSessionPage() {
           <span className="tabular-nums">{formatMinutes(task.minutes)}</span>
           <span>{task.topic}</span>
           <StatusBadge status={states[task.id]?.status ?? 'todo'} />
+          <Link className="btn btn-primary" to={`/practice/${task.id}/code${reviewId ? '?review=' + encodeURIComponent(reviewId) : ''}`}>
+            <CodeXml size={15} /> Code &amp; GitHub
+          </Link>
         </div>
         {review && (
           <div className="mt-4 rounded-md border border-amber-rich bg-raised px-4 py-3 text-sm">
@@ -56,6 +61,7 @@ export default function PracticeSessionPage() {
               {review.optional ? ' · optional' : ''}
             </p>
             <p className="mt-0.5 text-ink-2">
+              {review.stage === 'practice' && review.state === 'open' && <button className="btn mr-2" onClick={() => actions.finishPractice(review)}>Finish extra practice</button>}
               Last time: {review.priorOutcome ? RESULT_LABEL[review.priorOutcome] : '—'}
               {review.mistake ? ` · “${review.mistake}”` : ''}
               {review.mistakeType ? ` (${review.mistakeType})` : ''}
@@ -63,12 +69,15 @@ export default function PracticeSessionPage() {
           </div>
         )}
       </header>
-      <div className="mt-5 space-y-5">
-        {mode === 'coding' && <CodingMode task={task} reviewId={reviewId} />}
-        {mode === 'recall' && <RecallMode task={task} reviewId={reviewId} />}
-        {mode === 'design' && <DesignMode task={task} />}
-        {mode === 'project' && <ProjectMode task={task} />}
-        {mode === 'lesson' && <LessonMode task={task} />}
+      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="xl:sticky xl:top-5 xl:col-start-2 xl:row-start-1"><FocusTimer key={task.id} task={task} /></div>
+        <div key={task.id} className="min-w-0 space-y-5 xl:col-start-1 xl:row-start-1">
+          {mode === 'coding' && <CodingMode task={task} reviewId={reviewId} />}
+          {mode === 'recall' && <RecallMode task={task} reviewId={reviewId} />}
+          {mode === 'design' && <DesignMode task={task} />}
+          {mode === 'project' && <ProjectMode task={task} />}
+          {mode === 'lesson' && <LessonMode task={task} />}
+        </div>
       </div>
     </div>
   )
@@ -123,7 +132,6 @@ function CodingMode({ task, reviewId }: { task: Task; reviewId?: string }) {
       ) : (
         <ResourceBar task={task} />
       )}
-      <TimerPanel task={task} />
       <SavedText task={task} field="scratchpad" label="Scratchpad (stays in your browser account; never executed)" rows={10} placeholder={'// Sketch your solution here\nclass Solution {\n}'} />
       <div className="grid gap-4 md:grid-cols-2">
         <SavedText task={task} field="outline" label="Approach, complexity and edge cases" rows={6} placeholder={'Approach:\nTime: O(n)  Space: O(n)\nEdge cases: empty array, all equal…'} />
@@ -253,7 +261,6 @@ function DesignMode({ task }: { task: Task }) {
       ) : (
         <ResourceBar task={task} />
       )}
-      <TimerPanel task={task} />
       {!hasOutline && (
         <button className="btn btn-sm" onClick={() => actions.saveFields(task.id, { outline: outlineSeed }, 'Started outline')}>
           Start from a section outline
@@ -335,7 +342,6 @@ function ProjectMode({ task }: { task: Task }) {
           {!done && <span className="text-xs text-ink-3">Progress is saved; you can resume later.</span>}
         </div>
       </section>
-      <TimerPanel task={task} />
       <div className="grid gap-4 md:grid-cols-2">
         <SavedText task={task} field="notes" label="Notes" />
         <SavedText task={task} field="evidenceUrl" label="Commit or evidence URL (optional)" type="url" multiline={false} placeholder="https://github.com/you/repo/commit/…" />
@@ -345,7 +351,8 @@ function ProjectMode({ task }: { task: Task }) {
 }
 
 function LessonMode({ task }: { task: Task }) {
-  const { states, actions } = useApp()
+  const { states, actions, journal, today } = useApp()
+  const watched = journal.some(e => e.taskId === task.id && e.kind === 'watched' && e.localDate === today)
   const done = states[task.id]?.status === 'done'
   const v = viewTask(task, states[task.id])
   return (
@@ -356,7 +363,9 @@ function LessonMode({ task }: { task: Task }) {
           The video segment runs {Math.round(v.boundary.range.runtimeSec / 60)} min. The {task.minutes} min slot also covers setup, coding along and recall.
         </p>
       )}
-      <TimerPanel task={task} />
+      {(v.boundary?.range || v.host?.includes('youtube')) && <button className="btn" disabled={watched} onClick={() => actions.recordWatched(task.id)}>
+        {watched ? 'Logged as watched today' : 'Log video as watched'}
+      </button>}
       <SavedText task={task} field="notes" label="Lesson notes" rows={6} placeholder="Three things you can recall without the video" />
       <button className="btn btn-primary" disabled={done} onClick={() => actions.toggle(task.id, true)}>
         <Check size={14} aria-hidden /> {done ? 'Lesson complete' : 'Mark lesson complete'}
