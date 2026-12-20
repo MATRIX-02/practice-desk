@@ -1,37 +1,36 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { AlertTriangle, CalendarRange, Check, Mountain, ChevronDown, ChevronLeft, ChevronRight, FolderGit2, ListTree, Play, RotateCcw, Search, SkipForward, SlidersHorizontal } from 'lucide-react'
+import { AlertTriangle, CalendarRange, Check, ChevronDown, ChevronLeft, ChevronRight, FolderGit2, ListTree, Play, RotateCcw, Search, SkipForward, SlidersHorizontal } from 'lucide-react'
+import { useSelection } from '../ui/motion'
 import { useApp } from '../data/AppData'
 import { titleLines } from '../domain/curriculum'
 import { addDays, formatDate, mondayOf, WEEKDAY_SHORT } from '../domain/dates'
 import { planWeek, requiredOn } from '../domain/schedule'
 import { dayProgress, STATUS_LABEL } from '../domain/status'
 import { MILESTONES, milestoneOf, type MilestoneId } from '../domain/topics'
+import { isCodeTask } from '../domain/codeTasks'
 import type { DateKey, Task, TaskStatus } from '../domain/types'
 import { SavedText } from '../components/TaskParts'
 import { Empty, Meter, PageHeader, StatusBadge, cx } from '../ui/ui'
 
-type Tab = 'weeks' | 'calendar' | 'terrain' | 'project'
-
-const StudyTerrain = lazy(() => import('../components/terrain/StudyTerrain'))
+type Tab = 'weeks' | 'calendar' | 'project'
 
 export default function RoadmapPage({ tab: initial }: { tab?: Tab }) {
   const [params, setParams] = useSearchParams()
-  const tab: Tab = initial ?? ((params.get('view') as Tab) || 'weeks')
+  const view = params.get('view')
+  const tab = initial ?? (view === 'calendar' || view === 'project' ? view : 'weeks')
   const navigate = useNavigate()
   const setTab = (t: Tab) => (t === 'project' ? navigate('/roadmap/project') : navigate(`/roadmap${t === 'weeks' ? '' : `?view=${t}`}`))
+  const tabs = useSelection<HTMLDivElement>(tab)
   return (
     <div>
       <PageHeader title="Roadmap" sub="The whole plan in its original order. History stays put; changes apply to future dates only.">
-        <div className="segmented" role="tablist" aria-label="Roadmap view">
+        <div className="segmented sliding-nav" ref={tabs} role="tablist" aria-label="Roadmap view">
           <button role="tab" className="tab" aria-selected={tab === 'weeks'} onClick={() => setTab('weeks')}>
             <ListTree size={14} aria-hidden /> Weeks
           </button>
           <button role="tab" className="tab" aria-selected={tab === 'calendar'} onClick={() => setTab('calendar')}>
             <CalendarRange size={14} aria-hidden /> Calendar
-          </button>
-          <button role="tab" className="tab" aria-selected={tab === 'terrain'} onClick={() => setTab('terrain')}>
-            <Mountain size={14} aria-hidden /> Terrain
           </button>
           <button role="tab" className="tab" aria-selected={tab === 'project'} onClick={() => setTab('project')}>
             <FolderGit2 size={14} aria-hidden /> Project
@@ -43,10 +42,6 @@ export default function RoadmapPage({ tab: initial }: { tab?: Tab }) {
       </PageHeader>
       {tab === 'project' ? (
         <ProjectView />
-      ) : tab === 'terrain' ? (
-        <Suspense fallback={<div className="skeleton mt-5 h-[420px] w-full sm:h-[540px]" aria-label="Loading the 3D terrain" />}>
-          <StudyTerrain />
-        </Suspense>
       ) : (
         <Plan tab={tab} params={params} setParams={setParams} />
       )}
@@ -117,8 +112,8 @@ function Plan({ tab, params, setParams }: { tab: Tab; params: URLSearchParams; s
     return true
   })
 
-  const firstOpen = days.find((d) => d.status !== 'done' && d.date <= today) ?? days.find((d) => d.status !== 'done')
   const nextUnfinished = days.find((d) => d.date >= today && d.status !== 'done')
+  const firstOpen = plan?.adaptive ? nextUnfinished : days.find(d => d.status !== 'done')
   const missed = days.filter((d) => d.date < today && d.status !== 'done').length
   const weeks = useMemo(() => {
     const m = new Map<DateKey, DayRow[]>()
@@ -429,7 +424,10 @@ function ProjectView() {
                             </p>
                           )}
                         </div>
-                        <SavedText task={t} field="evidenceUrl" label="Evidence" type="url" multiline={false} placeholder="https://github.com/…/commit/…" />
+                        <div className="space-y-2">
+                          {isCodeTask(t) && <Link className="link text-sm" to={`/practice/${t.id}/code`}>Code</Link>}
+                          <SavedText task={t} field="evidenceUrl" label="Evidence" type="url" multiline={false} placeholder="https://github.com/…/commit/…" />
+                        </div>
                       </li>
                     )
                   })}

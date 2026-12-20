@@ -170,7 +170,9 @@ export function recommend(input: RecommendInput): RecResult {
     const name = problemName(t)
     const outcome = r.priorOutcome
     const verb = outcome === 'hint' ? 'used a hint on' : outcome === 'solution' ? 'viewed the solution for' : outcome === 'failed' ? 'could not solve' : 'practised'
-    if (r.stage === 'retry') {
+    if (r.stage === 'practice') {
+      push({ task: t, bucket: 'recall', reviewId: r.id, rank: 1, reason: 'You marked this task too hard. Try it again without help.' })
+    } else if (r.stage === 'retry') {
       push({ task: t, bucket: 'retry', reviewId: r.id, rank: 0, reason: `You ${verb} ${name} ${when}. The retry is ${r.dueDate < today ? 'overdue since ' + formatDate(r.dueDate, 'weekday') : 'due today'}.` })
     } else {
       push({ task: t, bucket: 'recall', reviewId: r.id, rank: 1, reason: `Optional recall check for ${name}, ${diffDays(r.dueDate, r.originDate ?? r.dueDate)} days after the original attempt.` })

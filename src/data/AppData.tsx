@@ -5,14 +5,15 @@ import { getFirebase } from './firebase'
 import { FirestoreStore } from './firestoreStore'
 import { LocalStore } from './localStore'
 import { applyOpsToSnapshot, DELETE, emptySnapshot, opId, SERVER_TIME, type DataStore, type RawSnapshot, type WriteOp } from './store'
+import { viewTask } from '../components/taskDisplay'
 import { templateTasks, validateTemplate, type ValidationIssue } from '../domain/curriculum'
 import { supplementalTasks } from '../domain/content'
-import { detectTimeZone, localDateKey } from '../domain/dates'
-import { applyAttempt, type AttemptInput } from '../domain/reviews'
+import { addDays, detectTimeZone, localDateKey } from '../domain/dates'
+import { applyAttempt, problemKey, type AttemptInput } from '../domain/reviews'
 import { buildSchedule, pastDaysToFreeze, type Schedule } from '../domain/schedule'
 import { toggleTask, setStatus } from '../domain/status'
 import { taskSubtopic } from '../domain/topics'
-import type { Attempt, CustomResource, CustomTopic, DateKey, Plan, PlanDay, Profile, Review, Session, Task, TaskState, TaskStatus, Template } from '../domain/types'
+import type { Attempt, CustomResource, CustomTopic, DateKey, JournalEntry, Plan, PlanDay, Profile, Review, Session, Task, TaskState, TaskStatus, Template } from '../domain/types'
 
 // ---------- Template (read-only, versioned static asset) ----------
 
@@ -58,6 +59,7 @@ export interface UndoEntry {
 }
 
 export interface PlanInput {
+  adaptive?: boolean
   mode: Plan['mode']
   name: string
   startDate: DateKey
@@ -89,6 +91,7 @@ export interface AppData {
   workbookTasks: Task[]
   planTasks: Task[]
   states: Record<string, TaskState>
+  journal: JournalEntry[]
   attempts: Attempt[]
   sessions: Session[]
   reviews: Review[]
@@ -229,6 +232,7 @@ export function AppDataProvider({ template, children }: { template: Template; ch
   const plan = plans.find((p) => p.id === activePlanId) ?? null
   const topics = useMemo(() => asRecord<CustomTopic>(view.topics), [view.topics])
   const resources = useMemo(() => asRecord<CustomResource>(view.resources), [view.resources])
+  const journal = useMemo(() => asRecord<JournalEntry>(view.journal), [view.journal])
   const attempts = useMemo(() => asRecord<Attempt>(view.attempts).sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0)), [view.attempts])
   const sessions = useMemo(() => asRecord<Session>(view.sessions), [view.sessions])
   const reviews = useMemo(() => asRecord<Review>(view.reviews), [view.reviews])
@@ -247,7 +251,7 @@ export function AppDataProvider({ template, children }: { template: Template; ch
     if (plan.mode === 'template') return workbookTasks
     return planPool(plan, workbookTasks, customTasks(resources))
   }, [plan, workbookTasks, resources])
-  const schedule = useMemo(() => (plan ? buildSchedule({ tasks: planTasks, plan, frozenDays, states }) : null), [plan, planTasks, frozenDays, states])
+  const schedule = useMemo(() => (plan ? buildSchedule({ tasks: planTasks, plan, frozenDays, states, today, reviews }) : null), [plan, planTasks, frozenDays, states, today, reviews])
 
   useEffect(() => {
     setSync((s) => (s.state === 'error' ? s : { state: !online ? 'offline' : s.pending > 0 ? 'saving' : 'saved', pending: s.pending }))
@@ -284,8 +288,8 @@ export function AppDataProvider({ template, children }: { template: Template; ch
   )
 
   const ctx = useMemo(
-    () => ({ uid, user, today, now, tz, profile, plan, plans, states, attempts, reviews, sessions, schedule, planTasks, frozenDays, taskById, template, workbookTasks }),
-    [uid, user, today, now, tz, profile, plan, plans, states, attempts, reviews, sessions, schedule, planTasks, frozenDays, taskById, template, workbookTasks],
+    () => ({ uid, user, today, now, tz, profile, plan, plans, states, journal, attempts, reviews, sessions, schedule, planTasks, frozenDays, taskById, template, workbookTasks }),
+    [uid, user, today, now, tz, profile, plan, plans, states, journal, attempts, reviews, sessions, schedule, planTasks, frozenDays, taskById, template, workbookTasks],
   )
   const actions = useMemo(() => makeActions(ctx, write), [ctx, write])
 
@@ -315,6 +319,7 @@ export function AppDataProvider({ template, children }: { template: Template; ch
     workbookTasks,
     planTasks,
     states,
+    journal,
     attempts,
     sessions,
     reviews,
@@ -342,6 +347,7 @@ type Ctx = {
   plan: Plan | null
   plans: Plan[]
   states: Record<string, TaskState>
+  journal: JournalEntry[]
   attempts: Attempt[]
   reviews: Review[]
   sessions: Session[]
@@ -391,9 +397,58 @@ function planData(p: Partial<Plan>): Record<string, unknown> {
   return out
 }
 
-function makeActions(c: Ctx, write: (label: string, ops: WriteOp[], undo?: WriteOp[]) => Promise<boolean>) {
+function makeActions(c: Ctx, persist: (label: string, ops: WriteOp[], undo?: WriteOp[]) => Promise<boolean>) {
+  function entry(taskId: string, kind: JournalEntry['kind'], extra: Partial<JournalEntry> = {}): WriteOp {
+    const task = c.taskById.get(taskId)!
+    const state = c.states[taskId]
+    const display = viewTask(task, state)
+    const lesson = task.kind === 'lesson' && kind !== 'commit'
+    return {
+      kind: 'set', path: ['journal', opId('event')],
+      data: stripUndefined({
+        kind, taskId, localDate: c.today, title: display.heading.slice(0, 1000), topic: task.topic.slice(0, 100),
+        boundary: lesson ? (state?.swap?.boundary ?? task.stopAt)?.slice(0, 1000) : undefined,
+        url: lesson && display.url?.startsWith('https://') ? display.url : undefined, ...extra, createdAt: SERVER_TIME,
+      }),
+    }
+  }
+  function write(label: string, ops: WriteOp[], undo?: WriteOp[]) {
+    const events: WriteOp[] = []
+    for (const op of ops) {
+      if (op.kind !== 'set' || op.path[0] !== 'tasks') continue
+      const id = op.path[1]
+      if (!c.taskById.has(id)) continue
+      if (op.data.status === 'done' && op.data.completedLocalDate === c.today && c.states[id]?.status !== 'done') {
+        events.push(entry(id, 'completion'))
+      }
+      const url = op.data.evidenceUrl
+      if (typeof url === 'string' && /^https:\/\/github\.com\/[^/]+\/[^/]+\/commit\/[a-f0-9]+/i.test(url)
+        && !ops.some(x => x.path[0] === 'journal')) events.push(entry(id, 'commit', { url }))
+    }
+    for (const event of events) undo?.push({ kind: 'delete', path: event.path })
+    return persist(label, [...ops, ...events], undo)
+  }
   const path = (id: string) => ['tasks', id]
+  const preserve = () => c.plan?.adaptive ? freezeOps(c) : []
   return {
+    finishPractice(review: Review) {
+      if (review.stage !== 'practice' || review.state !== 'open') return Promise.resolve(false)
+      const path = ['reviews', review.id]
+      return write('Finished extra practice',
+        [{ kind: 'set', path, data: reviewData({ ...review, state: 'resolved', resolvedLocalDate: c.today }) }],
+        [{ kind: 'set', path, data: reviewData(review) }])
+    },
+    recordWatched(taskId: string) {
+      const watched = entry(taskId, 'watched')
+      return write('Logged lesson video', [watched], [{ kind: 'delete', path: watched.path }])
+    },
+    attachCommit(taskId: string, url: string, message: string, files: string[]) {
+      const evidence = entry(taskId, 'commit', { url, message: message.slice(0, 500), files })
+      const replace = (value: unknown): WriteOp => ({ kind: 'set', path: path(taskId), merge: true, data: { evidenceUrl: value, updatedAt: SERVER_TIME } })
+      return write('Linked commit', [evidence, replace(url)], [
+        { kind: 'delete', path: evidence.path }, replace(c.states[taskId]?.evidenceUrl ?? DELETE),
+      ])
+    },
     /** Check or uncheck. Saves immediately; returns false when the save failed and was rolled back. */
     toggle(taskId: string, checked: boolean) {
       const id = opId('t')
@@ -403,7 +458,7 @@ function makeActions(c: Ctx, write: (label: string, ops: WriteOp[], undo?: Write
       const label = `${checked ? 'Checked' : 'Unchecked'} ${t ? t.title.split('\n').pop() : taskId}`
       return write(
         label,
-        [{ kind: 'set', path: path(taskId), merge: true, data: { ...taskFields(r.next, TASK_STATUS_FIELDS), updatedAt: SERVER_TIME } }],
+        [...preserve(), { kind: 'set', path: path(taskId), merge: true, data: { ...taskFields(r.next, TASK_STATUS_FIELDS), updatedAt: SERVER_TIME } }],
         [{ kind: 'set', path: path(taskId), merge: true, data: { ...taskFields(r.undo, TASK_STATUS_FIELDS), updatedAt: SERVER_TIME } }],
       )
     },
@@ -412,7 +467,7 @@ function makeActions(c: Ctx, write: (label: string, ops: WriteOp[], undo?: Write
       const next = setStatus(prev, status, c.now, c.today, opId('s'))
       return write(
         `Status → ${status}`,
-        [{ kind: 'set', path: path(taskId), merge: true, data: { ...taskFields(next, TASK_STATUS_FIELDS), updatedAt: SERVER_TIME } }],
+        [...preserve(), { kind: 'set', path: path(taskId), merge: true, data: { ...taskFields(next, TASK_STATUS_FIELDS), updatedAt: SERVER_TIME } }],
         [{ kind: 'set', path: path(taskId), merge: true, data: { ...taskFields(prev, TASK_STATUS_FIELDS), updatedAt: SERVER_TIME } }],
       )
     },
@@ -431,7 +486,21 @@ function makeActions(c: Ctx, write: (label: string, ops: WriteOp[], undo?: Write
         const pv = (prev as unknown as Record<string, unknown> | undefined)?.[k]
         undo[k] = pv === undefined ? DELETE : pv
       }
-      return write(label, [{ kind: 'set', path: path(taskId), merge: true, data }], [{ kind: 'set', path: path(taskId), merge: true, data: undo }])
+      const ops: WriteOp[] = [{ kind: 'set', path: path(taskId), merge: true, data }]
+      const revert: WriteOp[] = [{ kind: 'set', path: path(taskId), merge: true, data: undo }]
+      const task = c.taskById.get(taskId)
+      if (c.plan?.adaptive && task && 'difficulty' in fields) {
+        const reviewKey = 'difficulty-' + taskId
+        const prior = c.reviews.find(r => r.id === reviewKey)
+        const p = ['reviews', reviewKey]
+        if (fields.difficulty === 'hard') {
+          const dueDate = addDays(c.today, 2)
+          const practice: Review = { id: reviewKey, problemId: problemKey(task), taskId, topic: task.topic, stage: 'practice', state: 'open', dueDate, optional: true, originDate: c.today }
+          if (!c.reviews.some(r => r.taskId === taskId && r.state === 'open' && r.stage === 'retry')) ops.push({ kind: 'set', path: p, data: reviewData(practice) })
+        } else if (prior?.state === 'open') ops.push({ kind: 'delete', path: p })
+        if (ops.length > 1) revert.push(prior ? { kind: 'set', path: p, data: reviewData(prior) } : { kind: 'delete', path: p })
+      }
+      return write(label, ops, revert)
     },
     recordAttempt(taskId: string, input: AttemptInput) {
       const task = c.taskById.get(taskId)
@@ -441,7 +510,7 @@ function makeActions(c: Ctx, write: (label: string, ops: WriteOp[], undo?: Write
       const { id: _a, createdAt: _c, ...attemptData } = out.attempt
       void _a
       void _c
-      const ops: WriteOp[] = [{ kind: 'set', path: ['attempts', attemptId], data: { ...stripUndefined(attemptData), createdAt: SERVER_TIME } }]
+      const ops: WriteOp[] = [...preserve(), { kind: 'set', path: ['attempts', attemptId], data: { ...stripUndefined(attemptData), createdAt: SERVER_TIME } }]
       const undo: WriteOp[] = [{ kind: 'delete', path: ['attempts', attemptId] }]
       for (const [tid, st] of Object.entries(out.taskStates)) {
         ops.push({ kind: 'set', path: path(tid), merge: true, data: { ...taskFields(st, TASK_STATUS_FIELDS), updatedAt: SERVER_TIME } })
@@ -482,9 +551,10 @@ function makeActions(c: Ctx, write: (label: string, ops: WriteOp[], undo?: Write
     /** Change future plan settings. History before today is frozen first; nothing in the past moves. */
     updatePlan(changes: Partial<Plan>, label = 'Updated plan') {
       if (!c.plan) return Promise.resolve(false)
-      const affectsPacking = ['dailyMinutes', 'studyDays', 'pausedDates', 'startDate', 'topics'].some((k) => k in changes)
+      const affectsPacking = ['adaptive', 'dailyMinutes', 'studyDays', 'pausedDates', 'startDate', 'topics'].some((k) => k in changes)
       const rebase = affectsPacking ? (c.plan.startDate > c.today && !changes.startDate ? null : changes.startDate && changes.startDate > c.today ? null : c.today) : undefined
       const data: Record<string, unknown> = { ...planData(changes), updatedAt: SERVER_TIME }
+      if (changes.adaptive && !c.plan.originalFinish && c.schedule?.finishDate) data.originalFinish = c.schedule.finishDate
       if (rebase !== undefined) data.rebaseDate = rebase ?? DELETE
       const undoData: Record<string, unknown> = {}
       for (const k of Object.keys(data)) if (k !== 'updatedAt') undoData[k] = (c.plan as unknown as Record<string, unknown>)[k] ?? DELETE
@@ -505,6 +575,11 @@ function makeActions(c: Ctx, write: (label: string, ops: WriteOp[], undo?: Write
         kind: 'set',
         path: ['plans', id],
         data: stripUndefined({
+          adaptive: input.adaptive ?? true,
+          originalFinish: buildSchedule({
+            tasks: planPool(input, c.workbookTasks, [...c.taskById.values()].filter(t => t.origin === 'custom')),
+            plan: { ...input, id, templateId: c.template.templateId, templateVersion: c.template.schemaVersion, pausedDates: [] },
+          }).finishDate ?? undefined,
           mode: input.mode,
           name: input.name,
           templateId: c.template.templateId,
@@ -562,6 +637,7 @@ function makeActions(c: Ctx, write: (label: string, ops: WriteOp[], undo?: Write
     clearProgress(restartFromToday: boolean) {
       const ops: WriteOp[] = [
         ...Object.keys(c.states).map((id) => ({ kind: 'delete' as const, path: ['tasks', id] })),
+        ...c.journal.map(a => ({ kind: 'delete' as const, path: ['journal', a.id] })),
         ...c.attempts.map((a) => ({ kind: 'delete' as const, path: ['attempts', a.id] })),
         ...c.reviews.map((r) => ({ kind: 'delete' as const, path: ['reviews', r.id] })),
         ...c.sessions.map((x) => ({ kind: 'delete' as const, path: ['sessions', x.id] })),

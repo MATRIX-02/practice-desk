@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { AlertTriangle, Ban, Check, ChevronDown, HelpCircle, Pin, PinOff, Plus, Replace, Search, SkipForward, Sparkles } from 'lucide-react'
+import { useSelection } from '../ui/motion'
 import { useApp } from '../data/AppData'
 import { practiceModeOf, type PracticeMode } from '../domain/content'
 import { problemName, titleLines } from '../domain/curriculum'
@@ -16,10 +17,11 @@ import { Dialog, Empty, PageHeader, StatusBadge } from '../ui/ui'
 export default function PracticePage() {
   const [params] = useSearchParams()
   const [tab, setTab] = useState<'session' | 'library'>(params.get('tab') === 'library' ? 'library' : 'session')
+  const tabs = useSelection<HTMLDivElement>(tab)
   return (
     <div>
       <PageHeader title="Practice" sub="Choose topics and minutes for an explained set, or browse every exercise.">
-        <div className="segmented" role="tablist" aria-label="Practice view">
+        <div className="segmented sliding-nav" ref={tabs} role="tablist" aria-label="Practice view">
           <button role="tab" className="tab" aria-selected={tab === 'session'} onClick={() => setTab('session')}>
             <Sparkles size={14} aria-hidden /> Build a session
           </button>

@@ -1,5 +1,6 @@
+import { RETRY_DAYS } from './reviews'
 import { addDays, diffDays, mondayOf, weekday } from './dates'
-import type { DateKey, Plan, PlanDay, Task, TaskState } from './types'
+import type { DateKey, Plan, PlanDay, Review, Task, TaskState } from './types'
 
 export interface Schedule {
   /** Current home date → task IDs (moved tasks appear at their new date). */
@@ -16,6 +17,8 @@ export interface Schedule {
 }
 
 export interface ScheduleInput {
+  today?: DateKey
+  reviews?: Review[]
   tasks: Task[]
   plan: Plan
   frozenDays?: PlanDay[]
@@ -36,7 +39,9 @@ export function isStudyDay(plan: Plan, date: DateKey): boolean {
  *    rebase date (or start date), never splitting a task and never reordering.
  * With the template, Mon–Sat and 150 minutes this reproduces the workbook dates exactly.
  */
-export function buildSchedule({ tasks, plan, frozenDays = [], states = {} }: ScheduleInput): Schedule {
+export function buildSchedule(input: ScheduleInput): Schedule {
+  const { tasks, plan, frozenDays = [], states = {} } = input
+  if (plan.adaptive && input.today) return adaptiveSchedule(input, input.today)
   const byDate = new Map<DateKey, string[]>()
   const dateOf = new Map<string, DateKey>()
   const frozen = new Map<DateKey, PlanDay>()
@@ -156,6 +161,7 @@ export interface ScheduleChange {
 }
 
 export interface ScheduleDiff {
+  targetMinutes?: number
   moved: ScheduleChange[]
   removed: string[]
   added: string[]
@@ -198,4 +204,82 @@ export function diffSchedules(a: Schedule, b: Schedule, taskById: Map<string, Ta
 /** Finish date for a template plan starting on a Monday with given settings (for onboarding preview). */
 export function previewFinish(tasks: Task[], plan: Plan): DateKey | null {
   return buildSchedule({ tasks, plan }).finishDate
+}
+
+// Replay each study day's opening queue, then project the remaining queue once.
+// A check made today takes effect tomorrow, so finishing a block never turns
+// today's checklist into an endless feed. Explicit moves reserve capacity first.
+function adaptiveSchedule({ plan, tasks, frozenDays = [], states = {}, reviews = [] }: ScheduleInput, today: DateKey): Schedule {
+  const byDate = new Map<DateKey, string[]>()
+  const dateOf = new Map<string, DateKey>()
+  const frozen = new Map<DateKey, PlanDay>()
+  const overBudget = new Map<DateKey, number>()
+  const minutes = new Map(tasks.map(t => [t.id, t.minutes]))
+  for (const day of frozenDays) {
+    if (!day.frozen || day.date >= today) continue
+    frozen.set(day.date, day)
+    byDate.set(day.date, [...day.taskIds])
+    for (const id of day.taskIds) if ((dateOf.get(id) ?? '') < day.date) dateOf.set(id, day.date)
+  }
+
+  const retries = new Map(reviews.filter(r => r.state === 'open' && r.stage === 'retry' && !r.optional)
+    .map(r => [r.taskId, r]))
+  const pins = new Map<DateKey, string[]>()
+  for (const task of tasks) {
+    const date = states[task.id]?.movedTo
+    if (!date || frozen.has(date)) continue
+    const state = states[task.id]
+    if (state?.status === 'done' && (!state.completedLocalDate || state.completedLocalDate < date)) continue
+    pins.set(date, [...(pins.get(date) ?? []), task.id])
+  }
+  const start = plan.rebaseDate || plan.startDate
+  const scheduled = new Set<string>()
+  const opening = (id: string, date: DateKey) => {
+    const s = states[id]
+    if (scheduled.has(id)) return false
+    if (s?.status === 'done' && (!s.completedLocalDate || s.completedLocalDate < date)) return false
+    if (s?.movedTo && date <= s.movedTo) return false
+    const retry = retries.get(id)
+    return !retry || date <= addDays(retry.dueDate, -RETRY_DAYS) || date >= retry.dueDate
+  }
+
+  // Historical assignments can repeat after a miss. Only the last assignment
+  // is actionable. Future work has a single home, including past-due retries.
+  function assign(date: DateKey, ids: string[]) {
+    if (!ids.length) return
+    byDate.set(date, ids)
+    for (const id of ids) {
+      dateOf.set(id, date)
+      if (date >= today) scheduled.add(id)
+    }
+    const over = ids.reduce((sum, id) => sum + (minutes.get(id) ?? 0), 0) - plan.dailyMinutes
+    if (over > 0) overBudget.set(date, over)
+  }
+
+  for (const [date, ids] of pins) if (date < start || !isStudyDay(plan, date)) assign(date, ids)
+  let remaining = tasks
+  const end = addDays(today > start ? today : start, Math.max(MAX_DAYS, 7 * tasks.length + plan.pausedDates.length + 7))
+  for (let date = start; date <= end && remaining.length; date = addDays(date, 1)) {
+    if (!isStudyDay(plan, date) || frozen.has(date)) continue
+    if (date >= today) remaining = remaining.filter(t => !scheduled.has(t.id) && (states[t.id]?.status !== 'done' || states[t.id]?.completedLocalDate === date))
+    const ids = [...(pins.get(date) ?? [])]
+    let budget = plan.dailyMinutes - ids.reduce((sum, id) => sum + (minutes.get(id) ?? 0), 0)
+    const due = (t: Task) => {
+      const r = retries.get(t.id)
+      return r && r.dueDate <= date
+    }
+    const queue = retries.size ? [...remaining.filter(due), ...remaining.filter(t => !due(t))] : remaining
+    for (const task of queue) {
+      if (!opening(task.id, date)) continue
+      if (ids.length && task.minutes > budget) break
+      ids.push(task.id)
+      budget -= task.minutes
+      if (budget <= 0) break
+    }
+    assign(date, ids)
+  }
+  const dates = [...byDate.keys()].sort()
+  const completed = tasks.flatMap(t => states[t.id]?.status === 'done' ? [states[t.id]?.completedLocalDate ?? ''] : []).sort()
+  const finishDate = [dates.at(-1) || '', completed.at(-1) || ''].sort()[1] || null
+  return { plan, byDate, dateOf, frozen, overBudget, studyDates: dates.filter(d => isStudyDay(plan, d)), finishDate }
 }

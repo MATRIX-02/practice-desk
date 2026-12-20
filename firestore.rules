@@ -42,7 +42,8 @@ service cloud.firestore {
           && hasKeys(['mode', 'startDate'])
           && data().mode in ['template', 'custom']
           && isDateKey(data().startDate)
-          && onlyKeys(['mode', 'name', 'templateId', 'templateVersion', 'startDate', 'rebaseDate', 'studyDays', 'dailyMinutes', 'timezone', 'sundayOptional', 'pausedDates', 'topics', 'subtopics', 'goal', 'language', 'resourcePrefs', 'priorities', 'createdAt', 'updatedAt'])
+          && onlyKeys(['adaptive', 'originalFinish', 'mode', 'name', 'templateId', 'templateVersion', 'startDate', 'rebaseDate', 'studyDays', 'dailyMinutes', 'timezone', 'sundayOptional', 'pausedDates', 'topics', 'subtopics', 'goal', 'language', 'resourcePrefs', 'priorities', 'createdAt', 'updatedAt'])
+          && optBool('adaptive') && optDate('originalFinish')
           && optString('name', 120) && optString('templateId', 64) && optNum('templateVersion', 0, 1000)
           && optDate('rebaseDate') && optList('studyDays', 7) && optNum('dailyMinutes', 15, 600)
           && optString('timezone', 64) && optBool('sundayOptional') && optList('pausedDates', 400)
@@ -69,6 +70,17 @@ service cloud.firestore {
           && optString('topicOverride', 80) && optList('tags', 20) && optDate('movedTo') && optDate('movedFrom')
           && optMap('swap') && optBool('deferred') && optList('history', 50) && optString('outline', 20000)
           && optMap('checklist') && optString('scratchpad', 50000) && optString('lastOpId', 80) && optTs('updatedAt');
+      }
+
+      match /journal/{entryId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && hasKeys(['kind', 'taskId', 'localDate', 'title', 'topic', 'createdAt'])
+          && onlyKeys(['kind', 'taskId', 'localDate', 'title', 'topic', 'boundary', 'url', 'files', 'message', 'createdAt'])
+          && data().kind in ['completion', 'watched', 'commit']
+          && isDateKey(data().localDate) && data().createdAt == request.time
+          && optString('taskId', 80) && optString('title', 1000) && optString('topic', 100)
+          && optString('boundary', 1000) && optHttps('url') && optList('files', 3000) && optString('message', 500);
       }
 
       match /attempts/{attemptId} {
@@ -100,7 +112,7 @@ service cloud.firestore {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
           && hasKeys(['taskId', 'stage', 'dueDate', 'state'])
-          && data().stage in ['retry', 'recall7', 'recall21']
+          && data().stage in ['practice', 'retry', 'recall7', 'recall21']
           && data().state in ['open', 'resolved', 'superseded']
           && isDateKey(data().dueDate)
           && onlyKeys(['taskId', 'problemId', 'topic', 'stage', 'dueDate', 'state', 'originDate', 'sourceAttemptId', 'mistake', 'mistakeType', 'priorOutcome', 'optional', 'resolvedAt', 'resolvedLocalDate', 'createdAt', 'updatedAt'])

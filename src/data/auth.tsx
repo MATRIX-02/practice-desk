@@ -12,6 +12,7 @@ import {
 import { demoMode } from './env'
 import { getFirebase } from './firebase'
 import { kvDelete } from '../pwa/pwa'
+import { tokenStore } from '../code/githubAuth'
 
 export interface AuthUser {
   uid: string
@@ -125,6 +126,7 @@ function useDemoAuth(): AuthApi {
     },
     async logout() {
       localStorage.removeItem(DEMO_SESSION)
+      tokenStore.clearAll()
       await kvDelete('reminder')
       setUser(null)
     },
@@ -169,6 +171,7 @@ function useFirebaseAuth(): AuthApi {
         await sendPasswordResetEmail(getFirebase().auth, email)
       },
       async logout() {
+        tokenStore.clearAll()
         await kvDelete('reminder')
         await signOut(getFirebase().auth)
       },

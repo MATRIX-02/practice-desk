@@ -1,7 +1,7 @@
 import { collection, deleteField, doc, onSnapshot, serverTimestamp, Timestamp, writeBatch, type Firestore, type DocumentData } from 'firebase/firestore'
 import { emptySnapshot, type DataStore, type RawSnapshot, type WriteOp } from './store'
 
-const COLLECTIONS = ['plans', 'tasks', 'attempts', 'sessions', 'reviews', 'topics', 'resources'] as const
+const COLLECTIONS = ['plans', 'tasks', 'journal', 'attempts', 'sessions', 'reviews', 'topics', 'resources'] as const
 
 /** Firestore Timestamps → epoch millis, recursively (one level of arrays/maps is enough here). */
 function normalize(data: DocumentData): Record<string, unknown> {

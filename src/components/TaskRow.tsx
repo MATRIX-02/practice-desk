@@ -1,13 +1,16 @@
 import { useId, useState } from 'react'
-import { Link } from 'react-router'
-import { ArrowRight, ChevronDown, Clock, Hammer, MonitorPlay, PencilLine, Play } from 'lucide-react'
+import { Link, useLocation } from 'react-router'
+import { ArrowRight, ChevronDown, Clock, CodeXml, Focus, Hammer, MonitorPlay, PencilLine, Play } from 'lucide-react'
 import { useApp } from '../data/AppData'
 import { formatClock } from '../domain/curriculum'
 import { formatDate, formatMinutes } from '../domain/dates'
 import type { Task } from '../domain/types'
+import { isCodeTask } from '../domain/codeTasks'
 import { CheckBox, CopyLink, ResourceLink, StatusBadge, TopicTag, cx } from '../ui/ui'
 import { viewTask } from './taskDisplay'
-import { AttemptPanel, CompletionHistory, DifficultyFeedback, SavedText, StatusControls, TimerPanel } from './TaskParts'
+import { AttemptPanel, CompletionHistory, DifficultyFeedback, SavedText, StatusControls } from './TaskParts'
+import { useReveal } from '../ui/motion'
+import { ManualLog } from './focus/FocusTimer'
 import { useTimerState } from './timer'
 
 const KIND_ICON = { practice: PencilLine, lesson: MonitorPlay, build: Hammer }
@@ -18,7 +21,10 @@ export function TaskRow({ task, isNext, movedTo, optional, defaultOpen = false }
   const status = s?.status ?? 'todo'
   const done = status === 'done'
   const v = viewTask(task, s)
+  const codeTask = isCodeTask(task)
   const [open, setOpen] = useState(defaultOpen)
+  const { pathname } = useLocation()
+  const detailsRef = useReveal<HTMLDivElement>(open)
   const detailsId = useId()
   const reqId = useId()
   const Icon = KIND_ICON[task.kind]
@@ -32,8 +38,9 @@ export function TaskRow({ task, isNext, movedTo, optional, defaultOpen = false }
       data-task={task.id}
       data-next={isNext || undefined}
       className={cx(
-        'group relative scroll-mt-24 transition-colors duration-200',
-        done && 'bg-paper/60',
+        'group relative scroll-mt-24 overflow-hidden rounded-lg border transition-colors duration-200',
+        isNext ? 'border-edge shadow-[var(--lift-1)]' : 'border-rule-strong hover:border-edge',
+        done ? 'bg-sunk' : 'bg-raised',
         movedTo && 'opacity-70',
       )}
     >
@@ -48,7 +55,7 @@ export function TaskRow({ task, isNext, movedTo, optional, defaultOpen = false }
           />
         </div>
         <div className="min-w-0">
-          <h3 className={cx('text-[15px] leading-snug font-semibold tracking-[-0.01em]', done && 'text-ink-2 line-through decoration-ink-3/40')}>
+          <h3 className={cx('text-[17px] leading-snug font-semibold tracking-[-0.01em]', done && 'text-ink-2 line-through decoration-ink-3/40')}>
             {v.heading}
             {isNext && !done && (
               <span className="gold-chip ml-2 align-[2px]">
@@ -61,7 +68,7 @@ export function TaskRow({ task, isNext, movedTo, optional, defaultOpen = false }
               {l}
             </p>
           ))}
-          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[0.6875rem] text-ink-3">
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-ink-3">
             <Icon size={13} strokeWidth={1.75} aria-hidden />
             <span>{v.kindLabel}</span>
             <span aria-hidden>·</span>
@@ -85,12 +92,12 @@ export function TaskRow({ task, isNext, movedTo, optional, defaultOpen = false }
             {s?.deferred && <span className="tag">Deferred · still incomplete</span>}
             {movedTo && <span className="text-xs font-medium text-ink-2">Moved to {formatDate(movedTo, 'weekday')}</span>}
             {timing && (
-              <span className="tag">Timer running</span>
+              <span className="tag">{timerState.startedAt ? 'Timer running' : 'Timer paused'}</span>
             )}
           </div>
 
           {/* Resource boundary: exact range or heading, with runtime separate from budget */}
-          {(v.boundary || v.url) && (
+          {(v.boundary || v.url || codeTask) && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {v.url && (
                 <ResourceLink url={v.url} primary={isNext && !done} className="btn-sm">
@@ -99,6 +106,7 @@ export function TaskRow({ task, isNext, movedTo, optional, defaultOpen = false }
                 </ResourceLink>
               )}
               {v.url && <CopyLink url={v.url} iconOnly />}
+              {codeTask && !movedTo && <Link to={`/practice/${task.id}/code`} className={cx('btn btn-sm', isNext && !v.url && 'btn-primary')}><CodeXml size={14} /> Code</Link>}
               {range ? (
                 <span className="text-sm text-ink-2">
                   <span className="code">
@@ -128,22 +136,29 @@ export function TaskRow({ task, isNext, movedTo, optional, defaultOpen = false }
         </div>
         <div className="col-start-2 mt-2 flex items-center gap-2 sm:col-start-3 sm:row-start-1 sm:mt-0 sm:flex-col sm:items-end sm:justify-between">
           <StatusBadge status={status} />
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm ml-auto sm:ml-0"
-            aria-expanded={open}
-            aria-controls={detailsId}
-            onClick={() => setOpen((o) => !o)}
-          >
-            {open ? 'Less' : 'Details'}
-            <ChevronDown size={14} aria-hidden className={cx('transition-transform duration-200', open && 'rotate-180')} />
-          </button>
+          <div className="ml-auto flex flex-wrap items-center gap-1 sm:ml-0 sm:flex-col">
+            {!movedTo && (
+              <Link className="btn btn-sm" to={`/practice/${task.id}`} state={{ day: pathname }}>
+                <Focus size={14} aria-hidden /> Focus
+              </Link>
+            )}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm ml-auto sm:ml-0"
+              aria-expanded={open}
+              aria-controls={detailsId}
+              onClick={() => setOpen((o) => !o)}
+            >
+              {open ? 'Less' : 'Details'}
+              <ChevronDown size={14} aria-hidden className={cx('transition-transform duration-200', open && 'rotate-180')} />
+            </button>
+          </div>
         </div>
       </div>
-      <div id={detailsId} hidden={!open} className="space-y-5 border-t border-rule bg-paper/50 px-3.5 py-5 sm:px-4 sm:pl-[3rem]">
+      <div ref={detailsRef} id={detailsId} hidden={!open} className="space-y-5 border-t border-rule bg-paper/50 px-3.5 py-5 sm:px-4 sm:pl-[3rem]">
         {open && (
           <>
-            <TimerPanel task={task} />
+            <ManualLog task={task} />
             {v.isCoding && <AttemptPanel task={task} />}
             {!v.isCoding && task.kind === 'practice' && <AttemptPanel task={task} compact />}
             <div className="grid gap-4 md:grid-cols-2">
@@ -155,12 +170,7 @@ export function TaskRow({ task, isNext, movedTo, optional, defaultOpen = false }
               </div>
             </div>
             <StatusControls task={task} />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CompletionHistory task={task} />
-              <Link to={`/practice/${task.id}`} className="link text-sm">
-                Open as focused practice session
-              </Link>
-            </div>
+            <CompletionHistory task={task} />
           </>
         )}
       </div>

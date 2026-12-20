@@ -3,12 +3,15 @@ import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } fr
 import { AuthProvider, useAuth } from './data/auth'
 import { AppDataProvider, TemplateProvider, useApp, useTemplateState } from './data/AppData'
 import { firebaseReady, demoMode } from './data/env'
+import { GitProvider } from './code/Connection'
 import { AppShell } from './layout/AppShell'
 import { LoginPage, RegisterPage, ResetPage } from './pages/Auth'
 import { TodayPage } from './pages/Today'
 import { ImportErrorPage, SetupErrorPage, SessionLoading, NotFoundPage } from './pages/System'
 import { Skeleton } from './ui/ui'
 
+const WorkspacePage = lazy(() => import('./code/Workspace'))
+const JournalPage = lazy(() => import('./pages/Journal'))
 const RoadmapPage = lazy(() => import('./pages/Roadmap'))
 const PracticePage = lazy(() => import('./pages/Practice'))
 const PracticeSessionPage = lazy(() => import('./pages/PracticeSession'))
@@ -77,7 +80,7 @@ const router = createBrowserRouter([
       {
         element: (
           <RequirePlan>
-            <AppShell />
+            <GitProvider><AppShell /></GitProvider>
           </RequirePlan>
         ),
         children: [
@@ -87,6 +90,8 @@ const router = createBrowserRouter([
           { path: 'roadmap/project', element: <Lazy><RoadmapPage tab="project" /></Lazy> },
           { path: 'practice', element: <Lazy><PracticePage /></Lazy> },
           { path: 'practice/:taskId', element: <Lazy><PracticeSessionPage /></Lazy> },
+          { path: 'practice/:taskId/code', element: <Lazy><WorkspacePage /></Lazy> },
+          { path: 'journal/:date?', element: <Lazy><JournalPage /></Lazy> },
           { path: 'reviews', element: <Lazy><ReviewsPage /></Lazy> },
           { path: 'reports', element: <Lazy><ReportsPage /></Lazy> },
           { path: 'settings', element: <Lazy><SettingsPage /></Lazy> },

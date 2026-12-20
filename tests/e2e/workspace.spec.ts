@@ -1,0 +1,101 @@
+import { expect, test } from '@playwright/test'
+
+test('adaptive rollover, code workspace, GitHub auto-save on Save, and daily journal', async ({ page }) => {
+  // All GitHub traffic is intercepted. Never use live credentials in browser tests.
+  const writes: { method: string; path: string; body: unknown }[] = []
+  const oldSha = 'a'.repeat(40)
+  const newSha = 'b'.repeat(40)
+  let created = false
+  await page.route('https://api.github.com/**', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const method = request.method()
+    const path = url.pathname
+    const repo = '/repos/learner/dsa-practice'
+    if (method !== 'GET') writes.push({ method, path, body: request.postDataJSON() })
+    const ok = (json: unknown) => route.fulfill({ status: 200, json })
+    if (path === '/user') return ok({ login: 'learner' })
+    if (path === '/user/repos' && method === 'GET') return ok([{ full_name: 'learner/practice', default_branch: 'main', private: false }])
+    if (path === '/user/repos' && method === 'POST') { created = true; return ok({ full_name: 'learner/dsa-practice', default_branch: 'main', private: false, html_url: 'https://github.com/learner/dsa-practice' }) }
+    if (path === '/repos/learner/practice') return ok({ full_name: 'learner/practice', default_branch: 'main', private: false, html_url: 'https://github.com/learner/practice' })
+    if (path === repo) return created ? ok({ full_name: 'learner/dsa-practice', default_branch: 'main', private: false, html_url: 'https://github.com/learner/dsa-practice' }) : route.fulfill({ status: 404, json: {} })
+    if (path === repo + '/git/ref/heads/main') return ok({ object: { sha: oldSha } })
+    if (path === repo + '/git/commits/' + oldSha) return ok({ tree: { sha: 'tree' } })
+    if (path === repo + '/git/trees/tree') return ok({ truncated: false, tree: [{ path: 'README.md', type: 'blob', mode: '100644', sha: 'r1', size: 15 }] })
+    if (path === repo + '/git/blobs/r1') return ok({ content: Buffer.from('# dsa-practice\n').toString('base64') })
+    if (path === repo + '/git/trees' && method === 'POST') return ok({ sha: 'newtree' })
+    if (path === repo + '/git/commits' && method === 'POST') return ok({ sha: newSha })
+    if (path === repo + '/git/refs/heads/main' && method === 'PATCH') return ok({ object: { sha: newSha } })
+    return route.fulfill({ status: 404, json: {} })
+  })
+  await page.goto('/register?today=2026-12-20')
+  await page.getByLabel('Name').fill('Demo Learner')
+  await page.getByLabel('Email').fill(`desk-${Date.now()}@example.test`)
+  await page.getByLabel('Password').fill('practice-123')
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await page.getByRole('radio', { name: /Use the 40-week plan/ }).click()
+  await expect(page.getByRole('checkbox', { name: /Adaptive schedule/ })).toBeChecked()
+  await page.getByRole('button', { name: 'Start the 40-week plan' }).click()
+  await page.waitForURL('/')
+  await page.goto('/?today=2026-12-22')
+  const task = page.locator('[data-task=d001-build]')
+  await expect(task).toBeVisible()
+  await task.getByRole('checkbox').check()
+  await expect(page.getByTestId('day-count')).toHaveText('1 of 3 done')
+  // Lessons are not code: no Code button, and the workspace says so.
+  await expect(page.locator('[data-task=d001-lesson]').getByRole('link', { name: 'Code' })).toHaveCount(0)
+  await task.getByRole('link', { name: 'Code' }).click()
+  const code = page.locator('.cm-content')
+  await code.click()
+  await page.keyboard.insertText('class Solution {\n    public static void main(String[] args) {\n        System.out.println("Hello, Java!");\n    }\n}')
+  await page.locator('input[type=file]').setInputFiles({ name: 'Note.txt', mimeType: 'text/plain', buffer: Buffer.from('Notes') })
+  await expect(code).toHaveText('Notes')
+  await page.getByRole('button', { name: 'Solution.java' }).click()
+  await expect(code).toContainText('Hello, Java!')
+  await expect(page.getByRole('button', { name: 'GitHub', exact: true })).toHaveCount(0)
+  await expect(page.getByText('Auto-save to GitHub is off.')).toBeVisible()
+  const workspaceUrl = page.url()
+
+  // Settings → connect (token fallback; one-click needs a real GitHub account) → turn on auto-save.
+  await page.getByRole('link', { name: 'Turn it on in Settings' }).click()
+  await expect(page.getByRole('button', { name: 'Connect with GitHub' })).toBeVisible()
+  await page.getByLabel('Remember on this device').uncheck()
+  await page.getByText('Use a personal access token instead').click()
+  await page.getByLabel('GitHub token').fill('github_pat_mock')
+  await page.getByRole('button', { name: 'Connect with token' }).click()
+  await expect(page.getByText('Connected as')).toBeVisible()
+  // An existing repository gets a warning first.
+  await page.getByLabel('Repository name').fill('practice')
+  await page.getByRole('button', { name: 'Turn on auto-save' }).click()
+  await expect(page.getByText('already exists')).toBeVisible()
+  await page.getByRole('button', { name: 'Choose another name' }).click()
+  // A new name is created as a public repository.
+  await page.getByLabel('Repository name').fill('dsa-practice')
+  await page.getByRole('button', { name: 'Turn on auto-save' }).click()
+  await expect(page.getByText('On · saving to learner/dsa-practice')).toBeVisible()
+  expect(writes.find(w => w.path === '/user/repos')?.body).toMatchObject({ name: 'dsa-practice', private: false, auto_init: true })
+
+  // Save in the workspace commits code + task README + index in one commit (in-app navigation keeps the connection).
+  await page.goBack()
+  await page.waitForURL(workspaceUrl)
+  await expect(code).toContainText('Hello, Java!')
+  await code.click()
+  await page.keyboard.press('Control+s')
+  await expect(page.getByText(/Saved to GitHub/)).toBeVisible({ timeout: 15000 })
+  const tree = writes.find(w => w.path.endsWith('/git/trees'))!.body as { tree: { path: string }[] }
+  const paths = tree.tree.map(t => t.path)
+  expect(paths).toEqual(expect.arrayContaining(['README.md']))
+  expect(paths.filter(p => p.startsWith('java/day-001-create-main-java')).map(p => p.split('/').pop()).sort()).toEqual(['Note.txt', 'README.md', 'Solution.java'])
+  expect((writes.find(w => w.path.endsWith('/git/commits'))!.body as { message: string }).message).toMatch(/^Day 1: Create Main\.java/)
+  expect(writes.map(w => w.method + ' ' + w.path.replace('/repos/learner/dsa-practice', ''))).toEqual(['POST /user/repos', 'POST /git/trees', 'POST /git/commits', 'PATCH /git/refs/heads/main'])
+
+  await page.reload()
+  await expect(code).toContainText('Hello, Java!')
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain('github_pat_mock')
+  await page.getByRole('link', { name: 'Journal', exact: true }).click()
+  await expect(page.getByRole('link', { name: /Day 1: Create Main/ })).toHaveAttribute('href', /commit\/b{40}/)
+  await page.getByRole('link', { name: /Mon 21 Dec/ }).click()
+  await expect(page.getByText('No activity recorded')).toBeVisible()
+  await page.goto('/practice/d004-lesson/code')
+  await expect(page.getByText("This task doesn't involve code")).toBeVisible()
+})

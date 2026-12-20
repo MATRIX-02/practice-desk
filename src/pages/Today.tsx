@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { CalendarDays, ChevronLeft, ChevronRight, Coffee, CornerDownRight, Flame, HelpCircle, Lightbulb, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { BookOpen, CalendarDays, ChevronLeft, ChevronRight, Coffee, CornerDownRight, Flame, HelpCircle, Lightbulb, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { useApp } from '../data/AppData'
 import { problemName, titleLines } from '../domain/curriculum'
 import { addDays, formatDate, formatMinutes, isDateKey, relativeDays } from '../domain/dates'
@@ -10,6 +10,9 @@ import { minutesOn, planWeek, requiredOn, studyDayNumber, tasksOn } from '../dom
 import { dayProgress } from '../domain/status'
 import { computeStreak } from '../domain/streak'
 import type { DateKey } from '../domain/types'
+import { WeekStrip } from '../components/WeekStrip'
+import { DayTimer } from '../components/focus/FocusTimer'
+import { useReveal } from '../ui/motion'
 import { TaskRow } from '../components/TaskRow'
 import { DiffView, useProposal } from '../components/SchedulePreview'
 import { Dialog, Empty, StatusBadge, cx } from '../ui/ui'
@@ -20,6 +23,7 @@ export function TodayPage() {
   const { today, schedule, taskById, states, plan, sessions } = app
   const navigate = useNavigate()
   const date: DateKey = params.date && isDateKey(params.date) ? params.date : today
+  const listRef = useReveal<HTMLOListElement>(date, '[data-task]')
   const [customize, setCustomize] = useState(false)
 
   const ids = schedule ? tasksOn(schedule, date) : []
@@ -28,7 +32,8 @@ export function TodayPage() {
   const progress = dayProgress(required, states)
   const planned = schedule ? minutesOn(schedule, date, taskById) : 0
   const loggedSec = sessions.filter((s) => s.localDate === date).reduce((a, s) => a + s.seconds, 0)
-  const nextUnfinished = tasks.find((t) => states[t.id]?.status !== 'done' && !(states[t.id]?.movedTo && states[t.id]?.movedTo !== date))
+  const available = tasks.filter((t) => plan?.adaptive ? schedule?.dateOf.get(t.id) === date : !states[t.id]?.movedTo || states[t.id]?.movedTo === date)
+  const nextUnfinished = available.find((t) => states[t.id]?.status !== 'done')
   const focus = [...new Set(tasks.map((t) => t.weekFocus).filter(Boolean))]
   const dayNo = schedule ? studyDayNumber(schedule, date) : null
 
@@ -40,24 +45,24 @@ export function TodayPage() {
 
   // Overdue: tasks scheduled before today that are not done and not moved forward
   const overdue = useMemo(() => {
-    if (!schedule) return []
+    if (!schedule || plan?.adaptive) return []
     const out: string[] = []
     for (const [d, list] of schedule.byDate) {
       if (d >= today) continue
       for (const id of list) if (states[id]?.status !== 'done') out.push(id)
     }
     return out.sort((a, b) => (taskById.get(a)?.order ?? 0) - (taskById.get(b)?.order ?? 0))
-  }, [schedule, today, states, taskById])
+  }, [schedule, today, states, taskById, plan])
 
   const isToday = date === today
   const offDay = !!plan && !plan.studyDays.includes(new Date(date + 'T00:00:00Z').getUTCDay())
   return (
     <div>
-      <header className="flex flex-col gap-4 border-b border-rule pb-5 md:flex-row md:items-end md:justify-between">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="display flex flex-wrap items-baseline gap-x-3 text-[2rem] text-ink sm:text-[2.25rem]">
+          <h1 className="display flex flex-wrap items-baseline gap-x-3 text-[2.2rem] text-ink sm:text-[2.7rem]">
             {formatDate(date, 'long')}
-            <span className={cx('self-center font-sans', isToday ? 'gold-chip' : 'tag')}>{isToday ? 'Today' : relativeDays(date, today)}</span>
+            {!isToday && <span className="tag self-center">{relativeDays(date, today)}</span>}
           </h1>
           <dl className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-2">
             {plan && planWeek(plan, date) > 0 && (
@@ -89,7 +94,7 @@ export function TodayPage() {
             {required.length > 0 && (
               <div className="flex items-center gap-1.5">
                 <dt className="sr-only">Completed</dt>
-                <dd className="font-semibold tabular-nums" data-testid="day-count">
+                <dd className="font-semibold tabular-nums" aria-live="polite" data-testid="day-count">
                   {progress.done} of {progress.total} done
                 </dd>
                 <StatusBadge status={progress.status} />
@@ -109,14 +114,16 @@ export function TodayPage() {
               <CalendarDays size={15} aria-hidden /> Jump to today
             </Link>
           )}
+          <Link className="btn" to={'/journal/' + date}><BookOpen size={15} aria-hidden /> Journal</Link>
           <button className="btn" onClick={() => setCustomize(true)}>
-            <SlidersHorizontal size={15} aria-hidden /> Customize today
+            <SlidersHorizontal size={15} aria-hidden /> {isToday ? 'Customize today' : 'Customize day'}
           </button>
         </nav>
       </header>
 
-      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)] lg:gap-6">
-        <section aria-labelledby="checklist-h" className="min-w-0">
+      <div className="day-layout mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_clamp(278px,25vw,324px)] lg:grid-rows-[auto_1fr] lg:gap-x-7">
+        <section aria-labelledby="checklist-h" className="contents min-w-0 lg:row-span-2 lg:block">
+          <WeekStrip date={date} />
           <h2 id="checklist-h" className="sr-only">
             Checklist
           </h2>
@@ -129,12 +136,17 @@ export function TodayPage() {
               Rest days neither extend nor break your streak.{overdue.length > 0 ? ` You have ${overdue.length} unfinished task${overdue.length === 1 ? '' : 's'} from earlier days; schedule a catch-up from Customize today if you want to use this time.` : ''}
             </Empty>
           ) : (
-            <ol className="divide-y divide-rule overflow-hidden rounded-md border border-rule-strong bg-raised" aria-label={`Tasks for ${formatDate(date, 'weekday')}`}>
+            <ol ref={listRef} className="space-y-3" aria-label={`Tasks for ${formatDate(date, 'weekday')}`}>
               {tasks.map((t) => {
-                const moved = states[t.id]?.movedTo
+                const moved = plan?.adaptive ? schedule?.dateOf.get(t.id) : states[t.id]?.movedTo
                 return <TaskRow key={t.id} task={t} isNext={nextUnfinished?.id === t.id} movedTo={moved && moved !== date ? moved : null} optional={offDay} />
               })}
             </ol>
+          )}
+          {tasks.length > 0 && !nextUnfinished && next && (
+            <Link className="btn mt-3" to={next === today ? '/' : `/day/${next}`}>
+              Next study day · {formatDate(next, 'weekday')} <ChevronRight size={15} aria-hidden />
+            </Link>
           )}
           {isToday && overdue.length > 0 && (
             <details className="inset mt-5">
@@ -163,7 +175,17 @@ export function TodayPage() {
             </details>
           )}
         </section>
-        <aside aria-label="Reviews, streak and recommendation" className="space-y-5 lg:border-l lg:border-rule lg:pl-6">
+        <DayTimer tasks={available} />
+        <aside aria-label="Reviews, streak and recommendation" className="min-w-0 space-y-5">
+          <section className="border-b border-rule pb-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-semibold">{plan?.adaptive ? 'Adaptive schedule' : 'Fixed schedule'}</h2>
+              <Link to="/settings/customize" className="link text-sm">{plan?.adaptive ? 'Edit' : 'Try adaptive'}</Link>
+            </div>
+            {schedule?.finishDate && <p className="mt-1 text-sm">Projected finish · {formatDate(schedule.finishDate)}</p>}
+            {plan?.originalFinish && <p className="hint mt-1">Original finish · {formatDate(plan.originalFinish)}</p>}
+            {plan?.adaptive && <p className="hint mt-2">Today stays stable. Extra work brings the next study day forward. Missed tasks roll over.</p>}
+          </section>
           <NextReview />
           <StreakPanel />
           <Recommendation date={date} />
@@ -326,7 +348,7 @@ function Recommendation({ date }: { date: DateKey }) {
       ) : (
         <p className="text-sm text-ink-2">Nothing to add beyond today's list. Practice lets you pick topics and minutes.</p>
       )}
-      <p className="mt-3 border-t border-rule pt-2 text-[0.6875rem] text-ink-3">Outside today's checklist. Doing it never completes a required task.</p>
+      <p className="mt-3 border-t border-rule pt-2 text-[0.6875rem] text-ink-3">{plan?.adaptive ? 'Finishing a future block frees up time in your plan.' : "Outside today’s checklist. Extra practice does not replace today’s work."}</p>
     </RailCard>
   )
 }
@@ -334,7 +356,7 @@ function Recommendation({ date }: { date: DateKey }) {
 function CustomizeToday({ date, overdue, onClose }: { date: DateKey; overdue: string[]; onClose: () => void }) {
   const app = useApp()
   const { schedule, taskById, actions, today, plan, resources } = app
-  const ids = schedule ? (schedule.byDate.get(date) ?? []) : []
+  const ids = schedule ? (schedule.byDate.get(date) ?? []).filter(id => schedule.dateOf.get(id) === date) : []
   const [mode, setMode] = useState<'move' | 'catchup'>(overdue.length && date >= today ? 'catchup' : 'move')
   const [selected, setSelected] = useState<string[]>([])
   const [target, setTarget] = useState<DateKey>(mode === 'catchup' ? date : addDays(date, 1))
@@ -342,7 +364,7 @@ function CustomizeToday({ date, overdue, onClose }: { date: DateKey; overdue: st
   const pool = mode === 'move' ? ids : overdue
   const effectiveTarget = mode === 'catchup' ? date : target
   const proposal = useProposal(selected.length ? { moves: { taskIds: selected, to: effectiveTarget } } : null)
-  const targetMinutes = (schedule?.byDate.get(effectiveTarget) ?? []).reduce((s, id) => s + (taskById.get(id)?.minutes ?? 0), 0) + selected.filter((id) => !(schedule?.byDate.get(effectiveTarget) ?? []).includes(id)).reduce((s, id) => s + (taskById.get(id)?.minutes ?? 0), 0)
+  const targetMinutes = proposal?.targetMinutes ?? (schedule?.byDate.get(effectiveTarget) ?? []).reduce((s, id) => s + (taskById.get(id)?.minutes ?? 0), 0) + selected.filter((id) => !(schedule?.byDate.get(effectiveTarget) ?? []).includes(id)).reduce((s, id) => s + (taskById.get(id)?.minutes ?? 0), 0)
   const budget = plan?.dailyMinutes ?? 150
   const invalidTarget = effectiveTarget < today
   return (

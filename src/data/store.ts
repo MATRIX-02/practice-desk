@@ -15,6 +15,7 @@ export interface RawSnapshot {
   plans: Record<string, Record<string, unknown>>
   days: Record<string, Record<string, unknown>> // active plan's days
   tasks: Record<string, Record<string, unknown>>
+  journal: Record<string, Record<string, unknown>>
   attempts: Record<string, Record<string, unknown>>
   sessions: Record<string, Record<string, unknown>>
   reviews: Record<string, Record<string, unknown>>
@@ -22,7 +23,7 @@ export interface RawSnapshot {
   resources: Record<string, Record<string, unknown>>
 }
 
-export const emptySnapshot = (): RawSnapshot => ({ profile: null, plans: {}, days: {}, tasks: {}, attempts: {}, sessions: {}, reviews: {}, topics: {}, resources: {} })
+export const emptySnapshot = (): RawSnapshot => ({ profile: null, plans: {}, days: {}, tasks: {}, journal: {}, attempts: {}, sessions: {}, reviews: {}, topics: {}, resources: {} })
 
 export interface SnapshotMeta {
   fromCache: boolean
