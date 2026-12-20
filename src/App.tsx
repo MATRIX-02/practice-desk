@@ -64,6 +64,8 @@ function Lazy({ children }: { children: ReactNode }) {
   )
 }
 
+const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
+
 const router = createBrowserRouter([
   { path: '/login', element: <PublicOnly><LoginPage /></PublicOnly> },
   { path: '/register', element: <PublicOnly><RegisterPage /></PublicOnly> },
@@ -94,7 +96,7 @@ const router = createBrowserRouter([
       },
     ],
   },
-])
+], { basename })
 
 export function App() {
   if (!firebaseReady && !demoMode) return <SetupErrorPage />

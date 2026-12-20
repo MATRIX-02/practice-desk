@@ -3,24 +3,36 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import type { Plugin } from 'vite'
+import { copyFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 /** Emit precache-manifest.json listing the built shell for the service worker (public/sw.js). */
 function precacheManifest(): Plugin {
-  const extra = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/curriculum/engineering-40w-v1.json', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png']
+  let base = '/'
+  const extra = ['', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'curriculum/engineering-40w-v1.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png']
   return {
     name: 'pd-precache-manifest',
     apply: 'build',
+    configResolved(config) {
+      base = config.base
+    },
     generateBundle(_options, bundle) {
       const files = Object.keys(bundle)
         // The 3D view's chunk is cached on first use instead of at install.
-        .filter((f) => !f.endsWith('.map') && f !== 'index.html' && !/^assets\/(three|StudyTerrain)-/.test(f))
-        .map((f) => '/' + f)
-      this.emitFile({ type: 'asset', fileName: 'precache-manifest.json', source: JSON.stringify([...extra, ...files]) })
+        .filter((f) => !f.endsWith('.map') && f !== 'index.html' && f !== '404.html' && !/^assets\/(three|StudyTerrain)-/.test(f))
+      this.emitFile({ type: 'asset', fileName: 'precache-manifest.json', source: JSON.stringify([...extra, ...files].map((f) => base + f)) })
+    },
+    // GitHub Pages has no rewrites: serve the app shell for deep links such as /practice-desk/day/2026-12-24.
+    writeBundle(options) {
+      const dir = options.dir ?? 'dist'
+      copyFileSync(resolve(dir, 'index.html'), resolve(dir, '404.html'))
     },
   }
 }
 
 export default defineConfig({
+  // "/" locally and on Firebase Hosting; GitHub Pages builds set BASE_PATH=/practice-desk/.
+  base: process.env.BASE_PATH || '/',
   plugins: [react(), tailwindcss(), precacheManifest()],
   server: { port: 5173, strictPort: true },
   build: {

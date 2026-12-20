@@ -75,7 +75,7 @@ export function NotificationsSection() {
             onClick={async () => {
               if (Notification.permission === 'default') await Notification.requestPermission()
               setSupport(notificationSupport())
-              const ok = await showNotification('Practice Desk', reminderBody(remaining, due, true) || 'Nothing left today. This is a test reminder.', '/', 'pd-test')
+              const ok = await showNotification('Practice Desk', reminderBody(remaining, due, true) || 'Nothing left today. This is a test reminder.', import.meta.env.BASE_URL, 'pd-test')
               setMsg(ok ? 'Test reminder sent.' : 'Could not show a notification. Check that notifications are allowed for this site.')
             }}
           >

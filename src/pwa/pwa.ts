@@ -68,7 +68,7 @@ export function registerServiceWorker() {
   if (!import.meta.env.PROD && import.meta.env.VITE_SW_DEV !== 'true') return
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('/sw.js')
+      .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
       .then((r) => {
         registration = r
         emit()
@@ -147,14 +147,16 @@ export function notificationSupport() {
   }
 }
 
-export async function showNotification(title: string, body: string, url = '/', tag = 'pd-reminder'): Promise<boolean> {
+const ICON = `${import.meta.env.BASE_URL}icons/icon-192.png`
+
+export async function showNotification(title: string, body: string, url = import.meta.env.BASE_URL, tag = 'pd-reminder'): Promise<boolean> {
   if (!('Notification' in window) || Notification.permission !== 'granted') return false
   const reg = await getRegistration()
   try {
     if (reg) {
-      await reg.showNotification(title, { body, tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: { url } })
+      await reg.showNotification(title, { body, tag, icon: ICON, badge: ICON, data: { url } })
     } else {
-      const n = new Notification(title, { body, tag, icon: '/icons/icon-192.png' })
+      const n = new Notification(title, { body, tag, icon: ICON })
       n.onclick = () => {
         window.focus()
         window.location.assign(url)

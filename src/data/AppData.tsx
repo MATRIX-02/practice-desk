@@ -16,7 +16,8 @@ import type { Attempt, CustomResource, CustomTopic, DateKey, Plan, PlanDay, Prof
 
 // ---------- Template (read-only, versioned static asset) ----------
 
-export const TEMPLATE_URL = '/curriculum/engineering-40w-v1.json'
+/** Served from public/ under the deploy base ("/" locally, "/practice-desk/" on GitHub Pages). */
+export const TEMPLATE_URL = `${import.meta.env.BASE_URL}curriculum/engineering-40w-v1.json`
 
 type TemplateState = { status: 'loading' } | { status: 'error'; issues: ValidationIssue[]; message: string } | { status: 'ready'; template: Template }
 

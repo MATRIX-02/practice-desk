@@ -1,7 +1,9 @@
 /* Practice Desk service worker: offline app shell, notification clicks and best-effort
    background reminders (Periodic Background Sync, Android Chrome with the app installed).
    No push server is used. Firebase/Google requests are never intercepted. */
-const VERSION = 'pd-v2'
+const VERSION = 'pd-v3'
+// "/" locally, "/practice-desk/" on GitHub Pages: derived from where the worker is registered.
+const BASE = new URL(self.registration.scope).pathname
 const SHELL = `${VERSION}-shell`
 const RUNTIME = `${VERSION}-runtime`
 
@@ -10,7 +12,7 @@ self.addEventListener('install', (event) => {
     (async () => {
       const cache = await caches.open(SHELL)
       try {
-        const res = await fetch('/precache-manifest.json', { cache: 'no-store' })
+        const res = await fetch(BASE + 'precache-manifest.json', { cache: 'no-store' })
         if (res.ok) {
           const files = await res.json()
           await cache.addAll(files)
@@ -38,7 +40,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return
-  if (url.pathname.startsWith('/@') || url.pathname.startsWith('/src/') || url.pathname.startsWith('/node_modules/')) return // dev server
+  if (!url.pathname.startsWith(BASE)) return
+  const path = url.pathname.slice(BASE.length - 1) // keeps a leading "/"
+  if (path.startsWith('/@') || path.startsWith('/src/') || path.startsWith('/node_modules/')) return // dev server
 
   if (req.mode === 'navigate') {
     event.respondWith(
@@ -46,16 +50,16 @@ self.addEventListener('fetch', (event) => {
         try {
           const res = await fetch(req)
           const cache = await caches.open(SHELL)
-          cache.put('/index.html', res.clone())
+          if (res.ok) cache.put(BASE + 'index.html', res.clone())
           return res
         } catch {
-          return (await caches.match('/index.html', { ignoreVary: true })) || (await caches.match('/', { ignoreVary: true })) || Response.error()
+          return (await caches.match(BASE + 'index.html', { ignoreVary: true })) || (await caches.match(BASE, { ignoreVary: true })) || Response.error()
         }
       })(),
     )
     return
   }
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
+  if (path.startsWith('/assets/') || path.startsWith('/icons/')) {
     event.respondWith(
       caches.match(req, { ignoreVary: true }).then(
         (hit) =>
@@ -68,7 +72,7 @@ self.addEventListener('fetch', (event) => {
     )
     return
   }
-  if (url.pathname.startsWith('/curriculum/')) {
+  if (path.startsWith('/curriculum/')) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(RUNTIME)
@@ -97,15 +101,15 @@ function showReminder(title, body, url, tag) {
     body,
     tag: tag || 'pd-reminder',
     renotify: false,
-    icon: '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
-    data: { url: url || '/' },
+    icon: BASE + 'icons/icon-192.png',
+    badge: BASE + 'icons/icon-192.png',
+    data: { url: url || BASE },
   })
 }
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = (event.notification.data && event.notification.data.url) || '/'
+  const url = (event.notification.data && event.notification.data.url) || BASE
   event.waitUntil(
     (async () => {
       const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
@@ -166,7 +170,7 @@ async function backgroundCheck() {
     ? [s.remaining ? `${s.remaining} task${s.remaining === 1 ? '' : 's'} left today` : null, s.reviews && s.reviewsDue ? `${s.reviewsDue} review${s.reviewsDue === 1 ? '' : 's'} due` : null].filter(Boolean).join(' · ')
     : 'Open Practice Desk to see today’s plan.'
   if (fresh && !body) return
-  await showReminder('Practice Desk', body, '/', 'pd-daily')
+  await showReminder('Practice Desk', body, BASE, 'pd-daily')
   await idbSet('reminder', { ...s, lastShown: now.date })
 }
 

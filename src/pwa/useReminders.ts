@@ -66,7 +66,7 @@ export function useReminders() {
         if (latest.lastShown === date) return
         const body = reminderBody(latest.remaining, latest.reviewsDue, latest.reviews)
         if (!body) return
-        if (await showNotification('Practice Desk', body, '/', 'pd-daily')) await kvSet(KEY, { ...latest, lastShown: date })
+        if (await showNotification('Practice Desk', body, import.meta.env.BASE_URL, 'pd-daily')) await kvSet(KEY, { ...latest, lastShown: date })
       }
       // Milliseconds until HH:MM today in the profile's time zone.
       const nowParts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date())
