@@ -251,5 +251,13 @@ test('a finished task moves the level, and enough of them earn the next one', as
   await page.goto('/reports?today=2026-12-24')
   await expect(page.getByText('Short blade').first()).toBeVisible()
   await expect(page.locator('dt', { hasText: 'Power' }).locator('..')).toContainText('1')
+  // Ticked by mistake: the task's own page takes it back, long after the undo message has gone.
+  await page.goto('/practice/d004-build?today=2026-12-24')
+  await page.getByRole('button', { name: 'Mark as not done' }).click()
+  await expect(page.getByRole('button', { name: 'Mark as not done' })).toHaveCount(0)
+  await synced(page)
+  await page.goto('/?today=2026-12-24')
+  await expect(box(page, 'd004-build')).not.toBeChecked()
+  await expect(hud).toContainText('60 / 100 XP')
   await synced(page)
 })

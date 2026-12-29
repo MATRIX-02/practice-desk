@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, Check, CodeXml, Eye, EyeOff, ListChecks } from 'lucide-react'
+import { ArrowLeft, Check, CodeXml, Eye, EyeOff, ListChecks, RotateCcw } from 'lucide-react'
 import { useApp } from '../data/AppData'
 import { CODING_EXERCISES, DESIGN_PROMPTS, PROJECT_EXERCISES, RECALL_PROMPTS, practiceModeOf, type PracticeMode } from '../domain/content'
 import { titleLines } from '../domain/curriculum'
@@ -67,6 +67,8 @@ export default function PracticeSessionPage() {
         {(status !== 'todo' || task.origin === 'supplemental') && (
           <div className="mb-3 flex flex-wrap items-center gap-2">
             {status !== 'todo' && <span className="flex h-9 items-center rounded-sm bg-raised px-3"><StatusBadge status={status} /></span>}
+            {/* A task finished ahead of its day leaves that day's list, so this page always offers the way back. */}
+            {status === 'done' && <button className="btn" onClick={() => void actions.toggle(task.id, false)}><RotateCcw size={16} aria-hidden /> Mark as not done</button>}
             {task.origin === 'supplemental' && <span className="tag">Supplemental · not part of the workbook</span>}
           </div>
         )}
