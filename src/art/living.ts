@@ -1,5 +1,5 @@
 // The paintings, brought to life. One WebGL program draws a painting and moves what the artist would have moved:
-// an eye burns, hair and cloth lift in the wind, and the streak's fire stands behind the figure. When something is finished they smile.
+// an eye burns, the eyes follow the pointer, hair and cloth lift in the wind, and the streak's fire stands behind the figure. When something is finished they smile.
 // A small map beside each painting says where: red is the figure, green is hair and cloth, blue is light, alpha is the air around the figure.
 
 /**
@@ -7,7 +7,14 @@
  * `turn` the way the flame is swept in degrees (0 to the right, 90 up) and `long` how many of those halves it reaches.
  * A `glow` is a clear, lit iris, `size` its radius; it catches fire only for the moment something is finished.
  */
-export interface Eye { kind: 'blaze' | 'glow'; x: number; y: number; size: number; turn: number; long: number; hue?: 'blue' | 'violet' }
+export interface Eye { kind: 'blaze' | 'glow'; x: number; y: number; size: number; turn: number; long: number; hue?: 'blue' | 'violet'; iris?: Iris }
+
+/**
+ * The painted iris of a lit eye, so it can turn. The centre and the lids are fractions of the painting; the two radii, along
+ * the eye and across it, are fractions of its height. `lids` runs around the opening of the eye in 12 points: the left corner first, over the top, the right corner
+ * halfway, and back underneath. `white` and `colour` fill what the iris leaves behind and what the lids had hidden of it.
+ */
+export interface Iris { x: number; y: number; rx: number; ry: number; colour: string; white: string; lids: number[][] }
 
 /** The same mouth, smiling: a small picture and where it lies in the painting (left, top, width, height). */
 export interface Smile { image: TexImageSource; at: readonly [number, number, number, number] }
@@ -21,6 +28,8 @@ export interface Living {
   surge(): void
   /** Where the pointer is, from -1 to 1 on each axis. */
   look(x: number, y: number): void
+  /** What the eyes follow: a place in the canvas, as fractions of it (it may lie outside). Without one they look ahead. */
+  watch(x?: number, y?: number): void
   size(width: number, height: number): void
   /** Draws one frame. `now` is in seconds. */
   draw(now: number): void
@@ -28,6 +37,7 @@ export interface Living {
 }
 
 const MAX_EYES = 6
+const LIDS = 12
 
 const VERTEX = `attribute vec2 p; varying vec2 v; void main() { v = vec2(p.x * .5 + .5, .5 - p.y * .5); gl_Position = vec4(p, 0., 1.); }`
 
@@ -44,6 +54,11 @@ uniform vec2 uLook;
 uniform vec3 uF0, uF1, uF2;
 uniform vec4 uEye[${MAX_EYES}];   // x, y, size, turn
 uniform vec4 uTrail[${MAX_EYES}]; // length, violet, seed, 1 a lit iris or 2 an eye on fire
+uniform vec4 uIris;          // the painted iris: x, y and its two radii
+uniform vec2 uGaze;          // how far it has turned, in painting heights
+uniform vec2 uAlong;         // the way the eye is tilted
+uniform vec2 uLid[${LIDS}];     // the opening of the eye, around the iris
+uniform vec3 uWhite, uColour;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) {
@@ -52,22 +67,40 @@ float noise(vec2 p) {
 }
 float cloud(vec2 p) { return noise(p) * .56 + noise(p * 2.1 + 7.3) * .29 + noise(p * 4.3 + 1.7) * .15; }
 
-// How the painting is pushed at a point: wind through hair and cloth, breath through the figure, and a little depth.
-vec2 push(vec2 q, vec4 m) {
+// How the painting is pushed at a point: wind through hair and cloth,
+vec2 blow(vec2 q, vec4 m) {
   float gust = .55 + .45 * noise(vec2(uTime * .35, 3.));
-  vec2 wind = vec2(
+  return vec2(
     sin(uTime * 1.7 + q.y * 13. + q.x * 6.) + .5 * sin(uTime * 3.1 + q.y * 27.),
     .45 * cos(uTime * 1.35 + q.x * 15.)
   ) * m.g * gust * .0055;
-  vec2 breath = vec2(0., sin(uTime * 1.15) * .0022) * m.r;
-  return wind + breath + uLook * mix(.003, -.004, m.a);
+}
+// and breath through the figure with a little depth.
+vec2 push(vec4 m) { return vec2(0., sin(uTime * 1.15) * .0022) * m.r + uLook * mix(.003, -.004, m.a); }
+
+// How far a point is from the middle of the iris; 1 is its rim.
+float rim(vec2 p) { return length(vec2(dot(p, uAlong), dot(p, vec2(-uAlong.y, uAlong.x))) / uIris.zw); }
+
+// How far a point is outside the eyelids; less than nothing is inside.
+float lids(vec2 p) {
+  vec2 a = uLid[${LIDS - 1}];
+  float d = 1e3, side = 1.;
+  for (int i = 0; i < ${LIDS}; i++) {
+    vec2 b = uLid[i], e = a - b, w = p - b;
+    vec2 near = w - e * clamp(dot(w, e) / dot(e, e), 0., 1.);
+    d = min(d, dot(near, near));
+    bvec3 c = bvec3(p.y >= b.y, p.y < a.y, e.x * w.y > e.y * w.x);
+    if (all(c) || all(not(c))) side = -side;
+    a = b;
+  }
+  return side * sqrt(d);
 }
 
 void main() {
   vec2 q = (v - uBox.xy) / uBox.zw;
   vec4 m = texture2D(uMap, q);
-  vec2 off = push(q, m);
-  vec2 s = q + off;
+  vec2 calm = q + push(m); // the painting without the wind: what lies on the face is placed by this, so it never slides over it
+  vec2 s = calm + blow(q, m);
   vec4 n = texture2D(uMap, s);
   float body = smoothstep(.35, .65, n.r);
 
@@ -75,6 +108,25 @@ void main() {
   float air = (1. - smoothstep(.02, .3, n.r)) * (1. - smoothstep(.25, .9, n.a));
   vec2 billow = vec2(cloud(q * 3.5 + vec2(uTime * .09, uTime * .05)) - .5, cloud(q * 3.5 + vec2(9., uTime * .12)) - .5) * .03 * air;
   vec3 art = texture2D(uArt, s + billow).rgb;
+
+  // The lit eye turns: the iris slides behind the lids, and clean white is left where it was painted.
+  float turned = uIris.z > 0. ? smoothstep(0., .12, length(uGaze) / uIris.z) : 0.;
+  vec2 g0 = (s - uIris.xy) * vec2(uRatio, 1.);
+  if (turned > 0. && length(g0) < uIris.z * 5.) {
+    float open = smoothstep(.0003, -.0003, lids(g0)) * turned;
+    if (open > 0.) {
+      vec2 g1 = g0 - uGaze;
+      float r = rim(g1);
+      vec3 ball = texture2D(uArt, uIris.xy + g1 / vec2(uRatio, 1.)).rgb;
+      // What the lids had covered was never painted: the same flat colour and dark rim go on there.
+      vec3 rest = mix(uColour, uColour * vec3(.12, .3, .55), smoothstep(.82, .9, r));
+      ball = mix(ball, rest, smoothstep(-.0016, -.0006, lids(g1)));
+      // The upper lid throws a thin, flat shadow on what is new under it.
+      vec3 shade = mix(vec3(1.), vec3(.66, .70, .86), smoothstep(-.0006, .0004, lids(g0 - vec2(0., uIris.w * .2))));
+      vec3 eye = mix(art, uWhite * shade, smoothstep(1.2, 1.08, rim(g0)));
+      art = mix(art, mix(eye, ball * shade, smoothstep(1.05, .99, r)), open);
+    }
+  }
 
   // The smile takes the mouth's place, feathered at its edges.
   if (uGrin > 0.) {
@@ -112,8 +164,7 @@ void main() {
     float kind = uTrail[i].w;
     if (kind < .5) continue;
     vec4 e = uEye[i];
-    vec2 at = e.xy - vec2(0., sin(uTime * 1.15) * .0022) - uLook * vec2(.003, -.004) * .5;
-    vec2 d = (q - at) * vec2(uRatio, 1.);
+    vec2 d = (calm - e.xy) * vec2(uRatio, 1.);
     float seed = uTrail[i].z, violet = uTrail[i].y;
     vec3 deep = mix(vec3(.02, .22, 1.), vec3(.36, .06, 1.), violet);
     vec3 mid = mix(vec3(.05, .58, 1.), vec3(.60, .28, 1.), violet);
@@ -121,7 +172,7 @@ void main() {
     float size = e.z, power = 1.;
     if (kind < 1.5) {
       // A clear iris, lit from within: a bright ring, a point of light and a little spill.
-      float r = length(d) / size;
+      float r = length(d - uGaze) / size;
       if (r < 9.) {
         float iris = smoothstep(.08, .3, art.b - art.r) * smoothstep(1.25, .95, r);
         float beat = .85 + .15 * sin(uTime * 2.2 + seed);
@@ -215,7 +266,7 @@ export function bring(canvas: HTMLCanvasElement, art: TexImageSource, map: TexIm
   texture(1, map)
   if (smile) texture(2, smile.image)
   const at = (name: string) => gl.getUniformLocation(program, name)
-  const u = { box: at('uBox'), time: at('uTime'), burn: at('uBurn'), grin: at('uGrin'), surge: at('uSurge'), look: at('uLook'), f0: at('uF0'), f1: at('uF1'), f2: at('uF2') }
+  const u = { box: at('uBox'), time: at('uTime'), burn: at('uBurn'), grin: at('uGrin'), surge: at('uSurge'), look: at('uLook'), gaze: at('uGaze'), f0: at('uF0'), f1: at('uF1'), f2: at('uF2') }
   gl.uniform1i(at('uArt'), 0)
   gl.uniform1i(at('uMap'), 1)
   gl.uniform1i(at('uSmile'), 2)
@@ -225,12 +276,24 @@ export function bring(canvas: HTMLCanvasElement, art: TexImageSource, map: TexIm
     gl.uniform4f(at(`uEye[${i}]`), e.x, e.y, e.size, (e.turn * Math.PI) / 180)
     gl.uniform4f(at(`uTrail[${i}]`), e.long, e.hue === 'violet' ? 1 : 0, i * 2.7 + 1.3, e.kind === 'blaze' ? 2 : 1)
   })
+  const iris = eyes.find((e) => e.iris)?.iris
+  if (iris) {
+    gl.uniform4f(at('uIris'), iris.x, iris.y, iris.rx, iris.ry)
+    gl.uniform3f(at('uWhite'), ...rgb(iris.white))
+    gl.uniform3f(at('uColour'), ...rgb(iris.colour))
+    iris.lids.forEach(([x, y], i) => gl.uniform2f(at(`uLid[${i}]`), (x - iris.x) * ratio, y - iris.y))
+  }
+  // An eye turns further along its lids than across them, and a tilted head has tilted eyes.
+  const tilt = iris ? Math.atan2(iris.lids[LIDS / 2][1] - iris.lids[0][1], (iris.lids[LIDS / 2][0] - iris.lids[0][0]) * ratio) : 0
+  const along = [Math.cos(tilt), Math.sin(tilt)]
+  gl.uniform2f(at('uAlong'), along[0], along[1])
 
   // Nothing is drawn out of view, so a moment that happens there waits until the hunter is seen again.
   let due = false, surged = -10, clock = 0, grin = 0, close = 0
   let box: [number, number, number, number] = [0, 0, 1, 1]
   const face = eyes.length ? [eyes.reduce((n, e) => n + e.x, 0) / eyes.length, eyes.reduce((n, e) => n + e.y, 0) / eyes.length] : [0.5, 0.3]
-  const aim = { x: 0, y: 0 }, eye = { x: 0, y: 0 }
+  const aim = { x: 0, y: 0 }, eye = { x: 0, y: 0 }, gaze = { x: 0, y: 0 }
+  let target: [number, number] | null = null
   return {
     place: (to) => void (box = to),
     fire(colours, strength) {
@@ -241,6 +304,7 @@ export function bring(canvas: HTMLCanvasElement, art: TexImageSource, map: TexIm
     },
     surge: () => void (due = true),
     look: (x, y) => void ((aim.x = x), (aim.y = y)),
+    watch: (x, y) => void (target = x === undefined || y === undefined ? null : [x, y]),
     size(width, height) {
       canvas.width = width
       canvas.height = height
@@ -260,9 +324,23 @@ export function bring(canvas: HTMLCanvasElement, art: TexImageSource, map: TexIm
       close += ((pleased ? 1 : 0) - close) * Math.min(1, step * (pleased ? 6 : 2.2))
       gl.uniform1f(u.grin, smile ? ease(grin) : 0)
       const k = 1 + close * 0.045
-      gl.uniform4f(u.box, box[0] - (k - 1) * face[0] * box[2], box[1] - (k - 1) * face[1] * box[3], box[2] * k, box[3] * k)
+      const left = box[0] - (k - 1) * face[0] * box[2], top = box[1] - (k - 1) * face[1] * box[3]
+      gl.uniform4f(u.box, left, top, box[2] * k, box[3] * k)
+      if (iris) {
+        // From the eye to what it follows. Near the face a small move turns the eye a lot; far away it is already turned.
+        const dx = target ? ((target[0] - left - iris.x * box[2] * k) * canvas.width) / canvas.height : 0
+        const dy = target ? target[1] - top - iris.y * box[3] * k : 0
+        const far = Math.hypot(dx, dy, 0.3)
+        const a = ((dx * along[0] + dy * along[1]) / far) * iris.rx * 0.8, b = ((dy * along[0] - dx * along[1]) / far) * iris.ry * 0.5
+        // Eyes are quick.
+        const quick = 1 - Math.exp(-step * 12)
+        gaze.x += (a * along[0] - b * along[1] - gaze.x) * quick
+        gaze.y += (a * along[1] + b * along[0] - gaze.y) * quick
+        gl.uniform2f(u.gaze, gaze.x, gaze.y)
+      }
       gl.uniform1f(u.time, now % 1000)
-      gl.uniform2f(u.look, eye.x, eye.y)
+      // Scenery drifts a little with the pointer for depth. A hunter moves only their eyes, and their picture stays put.
+      if (!iris) gl.uniform2f(u.look, eye.x, eye.y)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     },
     free: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),

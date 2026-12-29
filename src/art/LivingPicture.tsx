@@ -15,7 +15,7 @@ export interface Picture { full: string; small: string; /** Where things move in
 /**
  * A painting that moves. The still painting shows first and stays when motion is off or the browser cannot draw it;
  * the living one takes its place without a jump. `at` says which part to keep when the box is a different shape.
- * A higher `surge` sets the eyes alight and makes the hunter smile, once.
+ * A hunter's eyes follow the mouse. A higher `surge` sets the eyes alight and makes the hunter smile, once.
  */
 export function LivingPicture({ picture, at = [0.5, 0.4], fire, surge = 0, eager = true, className }: { picture: Picture; at?: readonly [number, number]; /** 0 to 1. Colours come from `data-aura` on a parent. */ fire?: number; surge?: number; eager?: boolean; className?: string }) {
   const { full, small, map, eyes, smile } = picture
@@ -31,6 +31,7 @@ export function LivingPicture({ picture, at = [0.5, 0.4], fire, surge = 0, eager
     if (!host || !map || still || calm.matches) return
     let gone = false, frame = 0, seen = true, slow = 0, last = 0, scale = 1
     let ratio = 1
+    let pointer: { x: number; y: number } | null = null
     const canvas = document.createElement('canvas')
     canvas.setAttribute('aria-hidden', 'true')
     const narrow = matchMedia('(width < 48rem)').matches
@@ -51,13 +52,22 @@ export function LivingPicture({ picture, at = [0.5, 0.4], fire, surge = 0, eager
       slow = now - last > 30 && now - last < 200 ? slow + 1 : Math.max(0, slow - 0.25)
       last = now
       if (slow > 24 && scale > 0.5) { scale *= 0.75; slow = 0; fit() }
+      // Measured on every frame, so the eyes stay on the pointer while the page scrolls under it.
+      const r = pointer && host.getBoundingClientRect()
+      if (pointer && r?.width && r.height) live.current?.watch((pointer.x - r.left) / r.width, (pointer.y - r.top) / r.height)
+      else live.current?.watch()
       live.current?.draw(now / 1000)
     }
     const play = () => {
       cancelAnimationFrame(frame)
       if (live.current && seen && !document.hidden) frame = requestAnimationFrame(loop)
     }
-    const look = (e: PointerEvent) => e.pointerType === 'mouse' && live.current?.look((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1)
+    const look = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      pointer = { x: e.clientX, y: e.clientY }
+      live.current?.look((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1)
+    }
+    const leave = () => void (pointer = null)
     const size = new ResizeObserver(fit)
     const near = new IntersectionObserver(([e]) => { seen = e.isIntersecting; play() })
     void Promise.all([load(narrow ? small : full), load(map), smile && load(smile.src)]).then(([art, where, mouth]) => {
@@ -76,6 +86,7 @@ export function LivingPicture({ picture, at = [0.5, 0.4], fire, surge = 0, eager
     }).catch(() => { /* the still painting stays */ })
     document.addEventListener('visibilitychange', play)
     addEventListener('pointermove', look, { passive: true })
+    document.documentElement.addEventListener('pointerleave', leave)
     canvas.addEventListener('webglcontextlost', () => { cancelAnimationFrame(frame); if (!gone) setOn(false) })
     return () => {
       gone = true
@@ -84,6 +95,7 @@ export function LivingPicture({ picture, at = [0.5, 0.4], fire, surge = 0, eager
       near.disconnect()
       document.removeEventListener('visibilitychange', play)
       removeEventListener('pointermove', look)
+      document.documentElement.removeEventListener('pointerleave', leave)
       canvas.remove()
       live.current?.free()
       live.current = null
