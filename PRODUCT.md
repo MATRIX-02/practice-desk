@@ -16,7 +16,7 @@ One learner (the owner) who works with React and is moving toward backend-focuse
 
 ## Product Purpose
 
-Practice Desk is a personal study workspace. On sign-in it answers: what to open, where to stop, what to build and what still needs practice. Success means the learner follows the 40-week plan (or a custom plan) without losing their place, logs honest outcomes, and can see where they stand from real evidence.
+Practice Desk is a personal study workspace. On sign-in it answers: what to open, where to stop, what to build and what still needs practice. Success means the learner follows a plan built from their answers without losing their place, logs honest outcomes, and can see where they stand from real evidence.
 
 ## Positioning
 
@@ -31,7 +31,9 @@ It runs on the learner's actual curriculum: exact video timestamps, exact LeetCo
 
 ## Capabilities and Constraints
 
-- Today checklist, Roadmap with project milestones, Practice library and sessions, Reviews queue, Reports.
+- Quests (today's tasks), Tower (roadmap with project milestones as bosses), Training (practice library and sessions), Rematches (reviews), Status (reports, stats and rank) and Log (journal).
+- XP, levels, ranks, stats, weapons and streak fire are worked out from saved history. None of them is stored or made up.
+- No focus timer. (User, 28 Dec 2026: "i dont need focus timer, absolute waste".) Minutes are typed in.
 - Explainable recommendation engine in pure TypeScript. No paid AI API is required.
 - Never fabricate lessons, timestamps, completed sessions, reports, streaks or course links.
 - A link click or timer expiry never counts as completion. LeetCode submissions are never claimed as verified.
@@ -40,8 +42,9 @@ It runs on the learner's actual curriculum: exact video timestamps, exact LeetCo
 ## Brand Commitments
 
 - Name: Practice Desk.
-- Binding visual reference (user, 20 Dec 2026): "Follow the https://impeccable.style/ design entirely." The look follows impeccable.style's own system: achromatic paper and near-black ink, Alumni Sans display, Albert Sans text, JetBrains Mono labels, patina-teal LED indicators, kinpaku-gold highlights, recessed pill tracks, keycap controls and dark instrument panels. This replaces the brief's original warm/navy palette. The user rejected the first build's style and its navy dark mode.
-- Kept from the brief: a quiet, data-dense workspace, a dark theme, tabular numerals for durations, small line icons, and no hero banner, decorative gradients or oversized counters.
+- Visual direction (user, 28 and 29 Dec 2026): a tower-climbing game, "tower of hell type or solo leveling so we level up and game type", drawn as anime. On 29 Dec the user supplied two Solo Leveling key visuals and asked for "the type of artwork i attached" on all pages, "instead of a 3d bad looking UI", and with no three.js. So: painted manhwa-style key art, an original hunter, indigo night with cyan, violet and pink light. The streak is fire around the hunter. Still standing: no pale white light mode, no coloured dots, and pages that do not distract from the work.
+- Setup asks one question at a time (focus, level, time, days, start) and builds the plan from the answers. It never asks the learner to choose between a "40-week" and a "custom" plan. (User, 28 Dec 2026.)
+- Kept from the brief: a data-dense workspace, a dark theme, tabular numerals for durations and small line icons.
 
 ## Evidence on Hand
 
@@ -51,7 +54,7 @@ It runs on the learner's actual curriculum: exact video timestamps, exact LeetCo
 
 ## Product Principles
 
-1. Show the next thing to do before anything else.
+1. Show the next thing to do before anything else. The game dresses the plan; it never hides it.
 2. Completion, time and proficiency are separate measurements, each with a stated denominator.
 3. History is immutable: schedule edits change the future only.
 4. Every recommendation carries its reason.

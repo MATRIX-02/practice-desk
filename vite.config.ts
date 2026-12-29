@@ -18,8 +18,8 @@ function precacheManifest(): Plugin {
     },
     generateBundle(_options, bundle) {
       const files = Object.keys(bundle)
-        // The 3D dial's chunk is cached on first use instead of at install.
-        .filter((f) => !f.endsWith('.map') && f !== 'index.html' && f !== '404.html' && !/^assets\/(three|dialScene)-/.test(f))
+        // Pictures are cached the first time they are seen instead of at install.
+        .filter((f) => !f.endsWith('.map') && f !== 'index.html' && f !== '404.html' && !f.endsWith('.webp'))
       this.emitFile({ type: 'asset', fileName: 'precache-manifest.json', source: JSON.stringify([...extra, ...files].map((f) => base + f)) })
     },
     // GitHub Pages has no rewrites: serve the app shell for deep links such as /practice-desk/day/2026-12-24.
@@ -46,7 +46,6 @@ export default defineConfig({
             { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/ },
             { name: 'grammars', test: /node_modules[\\/](@lezer[\\/](cpp|java|javascript|python)|@codemirror[\\/]lang-\w+)[\\/]/, priority: 5 },
             { name: 'editor', test: /node_modules[\\/](@codemirror|codemirror|@lezer)[\\/]/ },
-            { name: 'three', test: /node_modules[\\/]three[\\/]/ },
           ],
         },
       },

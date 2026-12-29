@@ -1,0 +1,150 @@
+{
+ "hunter-1": [
+  {
+   "kind": "blaze",
+   "x": 0.4376,
+   "y": 0.2294,
+   "size": 0.0225,
+   "turn": 166,
+   "long": 4
+  },
+  {
+   "kind": "glow",
+   "x": 0.5568,
+   "y": 0.2287,
+   "size": 0.0088,
+   "turn": 18,
+   "long": 3.2
+  }
+ ],
+ "hunter-2": [
+  {
+   "kind": "blaze",
+   "x": 0.4115,
+   "y": 0.2005,
+   "size": 0.0145,
+   "turn": 172,
+   "long": 4.4
+  },
+  {
+   "kind": "glow",
+   "x": 0.4859,
+   "y": 0.166,
+   "size": 0.0088,
+   "turn": 24,
+   "long": 3.2
+  }
+ ],
+ "hunter-3": [
+  {
+   "kind": "blaze",
+   "x": 0.352,
+   "y": 0.2195,
+   "size": 0.0135,
+   "turn": 172,
+   "long": 4.4
+  },
+  {
+   "kind": "glow",
+   "x": 0.4224,
+   "y": 0.178,
+   "size": 0.0085,
+   "turn": 28,
+   "long": 3.2
+  }
+ ],
+ "hunter-4": [
+  {
+   "kind": "blaze",
+   "x": 0.5925,
+   "y": 0.2125,
+   "size": 0.018,
+   "turn": 16,
+   "long": 4,
+   "hue": "violet"
+  },
+  {
+   "kind": "glow",
+   "x": 0.482,
+   "y": 0.209,
+   "size": 0.0088,
+   "turn": 164,
+   "long": 3.2,
+   "hue": "violet"
+  }
+ ],
+ "poster": [
+  {
+   "kind": "blaze",
+   "x": 0.607,
+   "y": 0.2345,
+   "size": 0.018,
+   "turn": 8,
+   "long": 4
+  },
+  {
+   "kind": "glow",
+   "x": 0.497,
+   "y": 0.203,
+   "size": 0.0088,
+   "turn": 158,
+   "long": 3.2
+  }
+ ],
+ "scene-training": [
+  {
+   "kind": "blaze",
+   "x": 0.631,
+   "y": 0.371,
+   "size": 0.034,
+   "turn": 164,
+   "long": 4.4
+  },
+  {
+   "kind": "glow",
+   "x": 0.68,
+   "y": 0.425,
+   "size": 0.014,
+   "turn": 20,
+   "long": 3
+  }
+ ],
+ "scene-rematches": [
+  {
+   "kind": "blaze",
+   "x": 0.445,
+   "y": 0.243,
+   "size": 0.03,
+   "turn": 152,
+   "long": 4.4,
+   "hue": "violet"
+  },
+  {
+   "kind": "blaze",
+   "x": 0.474,
+   "y": 0.243,
+   "size": 0.03,
+   "turn": 28,
+   "long": 4.4,
+   "hue": "violet"
+  },
+  {
+   "kind": "blaze",
+   "x": 0.189,
+   "y": 0.479,
+   "size": 0.016,
+   "turn": 110,
+   "long": 4.4,
+   "hue": "violet"
+  },
+  {
+   "kind": "blaze",
+   "x": 0.796,
+   "y": 0.546,
+   "size": 0.016,
+   "turn": 70,
+   "long": 4.4,
+   "hue": "violet"
+  }
+ ]
+}

@@ -1,19 +1,23 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowDown, ArrowUp, BarChart3, ChevronRight, Table2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, BarChart3, ChevronRight, ScrollText, Swords, Table2, UserRound } from 'lucide-react'
 import { useApp } from '../data/AppData'
 import { problemName, titleLines } from '../domain/curriculum'
 import { addDays, formatDate, formatMinutes, mondayOf } from '../domain/dates'
 import { buildReport, type Report, type TopicRow, type Window } from '../domain/reports'
 import { RESULT_LABEL } from '../domain/reviews'
 import { activityByDate } from '../domain/streak'
-import { Empty, Meter, PageHeader, Pct, cx } from '../ui/ui'
+import { Empty, Meter, Pct, cx } from '../ui/ui'
+import { PageHead } from '../ui/PageHead'
+import { PauseArt } from '../art/Scene'
+import { usePlayer } from '../hunter/usePlayer'
+import { Armoury, FireLadder, LiveHunter, Outfits, RankBadge, RankLadder, StatGrid, XpBar } from '../components/PlayerCard'
 
 type Range = '7' | '30' | 'all' | 'custom'
 
 export default function ReportsPage() {
   const app = useApp()
-  const { today, plan, tz, workbookTasks, planTasks, taskById, states, attempts, sessions, reviews, schedule, template } = app
+  const { today, plan, workbookTasks, planTasks, taskById, states, attempts, sessions, reviews, schedule, template } = app
   const [range, setRange] = useState<Range>('30')
   const [from, setFrom] = useState(addDays(today, -29))
   const [to, setTo] = useState(today)
@@ -27,16 +31,18 @@ export default function ReportsPage() {
   const customized = plan.mode === 'custom'
   const windowLabel = range === 'all' ? 'all time' : range === 'custom' ? `${formatDate(from)} – ${formatDate(to)}` : `last ${range} days`
   return (
-    <div>
-      <PageHeader
-        title="Reports"
-        sub={
-          <>
-            {plan.name} · {tz} · filtered metrics cover <strong className="font-medium text-ink">{windowLabel}</strong>
-          </>
-        }
+    <div className="page">
+      <PageHead
+        place="status"
+        title="Status"
+        sub="Every number here is counted from work you finished."
       >
-        <Link className="btn" to="/journal">Daily journal</Link>
+        <Link className="btn" to="/journal"><ScrollText size={16} aria-hidden /> Daily log</Link>
+      </PageHead>
+      <div className="page-body">
+        <StatusWindow />
+        <div className="mt-10 mb-3 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <h2 className="display mr-auto text-[2rem]">Records <span className="sr-only">, {windowLabel}</span></h2>
         <div className="segmented" role="group" aria-label="Date range">
           {(
             [
@@ -53,52 +59,102 @@ export default function ReportsPage() {
         </div>
         {range === 'custom' && (
           <div className="flex items-center gap-1.5">
-            <input aria-label="From" type="date" className="field h-8 min-h-0 w-auto py-0" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
+            <input aria-label="From" type="date" className="field w-auto" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
             <span className="text-ink-3">to</span>
-            <input aria-label="To" type="date" className="field h-8 min-h-0 w-auto py-0" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+            <input aria-label="To" type="date" className="field w-auto" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
           </div>
         )}
-      </PageHeader>
+        </div>
 
       <Metrics report={report} customized={customized} />
 
-      <div className="mt-8 grid gap-6 xl:grid-cols-2">
+      <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
         <WeeklyChart report={report} />
         <ActivityCalendar window={window} />
       </div>
 
       <TopicTable report={report} />
 
-      <div className="mt-8 grid gap-6 xl:grid-cols-2">
+      <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
         <WeakAreas report={report} />
         <ReviewLoad report={report} />
       </div>
       <RecentMistakes report={report} />
+      </div>
     </div>
+  )
+}
+
+/** The hunter's own screen: how strong they are, what they look like and what they carry. */
+function StatusWindow() {
+  const me = usePlayer()
+  const { profile } = useApp()
+  const name = profile?.displayName?.split(' ')[0]
+  return (
+    <>
+      <div className="sheet">
+        <section className="win opens sheet-stats" aria-labelledby="rank-h">
+          <header className="win-head"><h2 className="heading"><span className="sign"><UserRound size={17} strokeWidth={2.4} aria-hidden /></span> Player</h2></header>
+          <div className="flex items-center gap-5">
+            <RankBadge rank={me.rank.id} size={84} />
+            <div className="min-w-0 flex-1">
+              <p id="rank-h" className="display text-[2.3rem]">Level {me.level}</p>
+              <p className="font-semibold text-sys-ink">{name ? name + ', ' : ''}{me.stage.name}</p>
+            </div>
+          </div>
+          <div className="mt-4"><XpBar me={me} /></div>
+          <p className="mt-2 flex flex-wrap justify-between gap-x-4 text-sm">
+            <span className="font-semibold">{me.into} / {me.need} XP to level {me.level + 1}</span>
+            <span className="text-ink-2">{me.xp.toLocaleString('en-GB')} XP in all</span>
+          </p>
+          <div className="mt-5"><StatGrid /></div>
+          <p className="hint mt-4">A finished minute is 1 XP. Solving a problem on your own adds 10, and a full day on time adds 20.</p>
+        </section>
+        <div className="sheet-hunter"><LiveHunter /><PauseArt className="scene-pause" /></div>
+        <section className="win opens sheet-gear" aria-labelledby="arms-h">
+          <header className="win-head"><h2 id="arms-h" className="heading"><span className="sign"><Swords size={17} strokeWidth={2.4} aria-hidden /></span> Armoury</h2></header>
+          <Armoury />
+          <h3 className="heading mt-6 mb-3">Outfits</h3>
+          <Outfits />
+        </section>
+      </div>
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
+        <section className="panel">
+          <h2 className="heading">Rank</h2>
+          <p className="hint">{me.nextRank ? `Rank ${me.nextRank.id} starts at level ${me.nextRank.level}.` : 'This is the highest rank.'}</p>
+          <div className="mt-3"><RankLadder /></div>
+        </section>
+        <section className="panel">
+          <h2 className="heading">Fire</h2>
+          <p className="hint">{me.nextAura ? `${me.days} day streak. ${me.nextAura.name} fire burns from day ${me.nextAura.from}.` : `${me.days} day streak. This is the last fire.`}</p>
+          <div className="mt-3"><FireLadder /></div>
+        </section>
+      </div>
+    </>
   )
 }
 
 function Metric({ label, children, note, scope }: { label: string; children: React.ReactNode; note?: React.ReactNode; scope: 'lifetime' | 'window' }) {
   return (
-    <div className="border-b border-rule px-4 py-3 sm:border-r [&:nth-child(2n)]:sm:border-r-0 lg:[&:nth-child(2n)]:border-r lg:[&:nth-child(4n)]:border-r-0">
-      <dt className="flex items-center justify-between gap-2 text-xs text-ink-3">
+    <div className="border-b border-rule py-4 lg:nth-[n+5]:border-0">
+      <dt className="flex items-center justify-between gap-2 text-sm font-semibold text-ink-2">
         {label}
         <span className="tag">{scope === 'lifetime' ? 'Lifetime' : 'In range'}</span>
       </dt>
-      <dd className="mt-1 text-[0.95rem] font-semibold">{children}</dd>
-      {note && <dd className="mt-0.5 text-xs text-ink-3">{note}</dd>}
+      <dd className="display mt-1.5 text-[1.9rem]">{children}</dd>
+      {note && <dd className="hint mt-0.5">{note}</dd>}
     </div>
   )
 }
 
 function Metrics({ report: r, customized }: { report: Report; customized: boolean }) {
   return (
-    <dl className="mt-5 grid overflow-hidden rounded-md border border-rule bg-raised sm:grid-cols-2 lg:grid-cols-4">
+    <dl className="panel grid gap-x-8 py-2 sm:grid-cols-2 lg:grid-cols-4">
       <Metric label="Curriculum progress" scope="lifetime" note={`${r.curriculum.days.num} of ${r.curriculum.days.den} original days complete`}>
         <Pct num={r.curriculum.blocks.num} den={r.curriculum.blocks.den} empty="—" />
-        <span className="ml-1 text-xs font-normal text-ink-3">blocks</span>
+        <span className="ml-1 font-sans text-sm font-medium tracking-normal text-ink-3">blocks</span>
       </Metric>
-      <Metric label={customized ? 'Active plan progress' : 'Active plan progress (40-week plan)'} scope="lifetime" note={customized ? 'Required tasks in your custom plan' : 'Same as curriculum while you use the original plan'}>
+      <Metric label={customized ? 'Active plan progress' : 'Active plan progress'} scope="lifetime" note={customized ? 'Required tasks in your custom plan' : 'Same as curriculum while you use the original plan'}>
         <Pct num={r.activePlan.num} den={r.activePlan.den} empty="—" />
       </Metric>
       <Metric label="Independent solve rate" scope="window" note="Latest outcome per distinct coding problem">
@@ -107,17 +163,17 @@ function Metrics({ report: r, customized }: { report: Report; customized: boolea
       <Metric label="First-attempt success" scope="window" note="Solved independently on the first recorded attempt">
         <Pct num={r.firstAttempt.num} den={r.firstAttempt.den} />
       </Metric>
-      <Metric label="Study time logged" scope="window" note={`Planned ${formatMinutes(r.plannedMinutes)} · only timed or logged sessions count`}>
+      <Metric label="Study time logged" scope="window" note={`Planned ${formatMinutes(r.plannedMinutes)} · only minutes you log count`}>
         {r.studySeconds ? formatMinutes(r.studySeconds / 60) : <span className="text-ink-3">No sessions logged</span>}
       </Metric>
-      <Metric label="Review load" scope="lifetime" note={r.reviewLoad.byTopic.length ? r.reviewLoad.byTopic.slice(0, 2).map((t) => `${t.topic} ${t.count}`).join(' · ') : 'Open items due today or overdue'}>
-        <span className="tabular-nums">{r.reviewLoad.total}</span> <span className="text-xs font-normal text-ink-3">due or overdue</span>
+      <Metric label="Rematches due" scope="lifetime" note={r.reviewLoad.byTopic.length ? r.reviewLoad.byTopic.slice(0, 2).map((t) => `${t.topic} ${t.count}`).join(' · ') : 'Open items due today or overdue'}>
+        <span className="tabular-nums">{r.reviewLoad.total}</span> <span className="font-sans text-sm font-medium tracking-normal text-ink-3">due or overdue</span>
       </Metric>
       <Metric label="Consistency" scope="lifetime" note="Scheduled days completed on time ÷ scheduled days that have ended">
         <Pct num={r.consistency.num} den={r.consistency.den} empty="No scheduled days have ended" />
       </Metric>
       <Metric label="Streak" scope="lifetime" note="Scheduled study days; rest days do not count">
-        <span className="tabular-nums">{r.consistency.current}</span> <span className="text-xs font-normal text-ink-3">current</span> · <span className="tabular-nums">{r.consistency.longest}</span> <span className="text-xs font-normal text-ink-3">longest</span>
+        <span className="tabular-nums">{r.consistency.current}</span> <span className="font-sans text-sm font-medium tracking-normal text-ink-3">current</span> · <span className="tabular-nums">{r.consistency.longest}</span> <span className="font-sans text-sm font-medium tracking-normal text-ink-3">longest</span>
       </Metric>
     </dl>
   )
@@ -126,7 +182,7 @@ function Metrics({ report: r, customized }: { report: Report; customized: boolea
 function SectionHead({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-base font-semibold">{title}</h2>
+      <h2 className="heading">{title}</h2>
       {children}
     </div>
   )
@@ -135,10 +191,10 @@ function SectionHead({ title, children }: { title: string; children?: React.Reac
 function ViewToggle({ table, setTable }: { table: boolean; setTable: (v: boolean) => void }) {
   return (
     <div className="segmented" role="group" aria-label="Display as">
-      <button className="tab px-2" aria-pressed={!table} onClick={() => setTable(false)} aria-label="Chart">
+      <button className="tab tab-icon" aria-pressed={!table} onClick={() => setTable(false)} aria-label="Chart">
         <BarChart3 size={14} aria-hidden />
       </button>
-      <button className="tab px-2" aria-pressed={table} onClick={() => setTable(true)} aria-label="Table">
+      <button className="tab tab-icon" aria-pressed={table} onClick={() => setTable(true)} aria-label="Table">
         <Table2 size={14} aria-hidden />
       </button>
     </div>
@@ -148,22 +204,30 @@ function ViewToggle({ table, setTable }: { table: boolean; setTable: (v: boolean
 function WeeklyChart({ report }: { report: Report }) {
   const [table, setTable] = useState(false)
   const [hover, setHover] = useState<number | null>(null)
-  const { today } = useApp()
-  const weeks = report.weekly.filter((w) => w.week <= today).slice(-12)
-  const max = Math.max(60, ...weeks.map((w) => Math.max(w.plannedMinutes, w.loggedSeconds / 60)))
+  const { today, states, taskById } = useApp()
+  const finished = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const [id, s] of Object.entries(states)) {
+      if (s?.status !== 'done' || !s.completedLocalDate) continue
+      const week = mondayOf(s.completedLocalDate)
+      m.set(week, (m.get(week) ?? 0) + (taskById.get(id)?.minutes ?? 0))
+    }
+    return m
+  }, [states, taskById])
+  const weeks = report.weekly.filter((w) => w.week <= today).slice(-12).map((w) => ({ ...w, finished: finished.get(w.week) ?? 0 }))
+  const max = Math.max(60, ...weeks.map((w) => Math.max(w.plannedMinutes, w.finished)))
   const H = 160
   const niceMax = Math.ceil(max / 60) * 60
   const ticks = [0, niceMax / 2, niceMax]
-  const anyLogged = weeks.some((w) => w.loggedSeconds > 0)
   // At least 12 week slots wide so a short range never stretches a single bar across the card.
   const VBW = Math.max(12, weeks.length) * 40 + 36
   return (
-    <section className="rounded-md border border-rule bg-raised p-4" aria-labelledby="wk-h">
-      <SectionHead title="Planned vs logged time by week">
+    <section className="panel" aria-labelledby="wk-h">
+      <SectionHead title="Planned and finished work by week">
         <ViewToggle table={table} setTable={setTable} />
       </SectionHead>
       <h2 id="wk-h" className="sr-only">
-        Planned vs logged time by week
+        Planned and finished work by week
       </h2>
       {weeks.length === 0 ? (
         <Empty bare title="No weeks in this range yet">Planned time appears once a scheduled week falls in the selected range.</Empty>
@@ -174,6 +238,7 @@ function WeeklyChart({ report }: { report: Report }) {
               <tr>
                 <th>Week of</th>
                 <th className="num">Planned</th>
+                <th className="num">Finished</th>
                 <th className="num">Logged</th>
               </tr>
             </thead>
@@ -182,6 +247,7 @@ function WeeklyChart({ report }: { report: Report }) {
                 <tr key={w.week}>
                   <td>{formatDate(w.week, 'weekday')}</td>
                   <td className="num">{formatMinutes(w.plannedMinutes)}</td>
+                  <td className="num">{w.finished ? formatMinutes(w.finished) : '—'}</td>
                   <td className="num">{w.loggedSeconds ? formatMinutes(w.loggedSeconds / 60) : '—'}</td>
                 </tr>
               ))}
@@ -192,15 +258,14 @@ function WeeklyChart({ report }: { report: Report }) {
         <>
           <div className="mb-2 flex items-center gap-4 text-xs text-ink-2">
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="h-2.5 w-3 rounded-[2px] border-[1.5px] border-[var(--chart-planned)]" /> Planned
+              <span aria-hidden className="h-2.5 w-3  border-2 border-[var(--chart-planned)]" /> Planned
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="h-2.5 w-3 rounded-[2px] bg-[var(--chart-logged)]" /> Logged
+              <span aria-hidden className="h-2.5 w-3  bg-[var(--chart-logged)]" /> Finished
             </span>
-            {!anyLogged && <span className="text-ink-3">No sessions logged yet. Use a task's timer or "Log minutes".</span>}
           </div>
           <div className="relative">
-            <svg viewBox={`0 0 ${VBW} ${H + 22}`} preserveAspectRatio="xMinYMid meet" className="h-[200px] w-full" role="img" aria-label={`Bar chart of planned and logged minutes for ${weeks.length} weeks. Use the table view for exact values.`}>
+            <svg viewBox={`0 0 ${VBW} ${H + 22}`} preserveAspectRatio="xMinYMid meet" className="h-[200px] w-full" role="img" aria-label={`Bar chart of planned and finished minutes for ${weeks.length} weeks. Use the table view for exact values.`}>
               {ticks.map((t) => {
                 const y = H - (t / niceMax) * H + 2
                 return (
@@ -215,7 +280,7 @@ function WeeklyChart({ report }: { report: Report }) {
               {weeks.map((w, i) => {
                 const x = 40 + i * 40
                 const ph = (w.plannedMinutes / niceMax) * H
-                const lh = (w.loggedSeconds / 60 / niceMax) * H
+                const lh = (w.finished / niceMax) * H
                 return (
                   <g key={w.week} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
                     <rect x={x - 2} y={0} width={36} height={H + 22} fill={hover === i ? 'var(--paper-hover)' : 'transparent'} />
@@ -229,10 +294,10 @@ function WeeklyChart({ report }: { report: Report }) {
               })}
             </svg>
             {hover !== null && weeks[hover] && (
-              <div className="pointer-events-none absolute top-0 rounded-sm border border-rule-strong bg-raised px-2.5 py-1.5 text-xs shadow-[var(--lift-1)]" style={{ left: `min(calc(${((40 + hover * 40) / VBW) * 100}% + 8px), calc(100% - 10rem))` }}>
+              <div className="pointer-events-none absolute top-0 rounded-md bg-raised px-3.5 py-2.5 text-sm shadow-[var(--lift-1)]" style={{ left: `min(calc(${((40 + hover * 40) / VBW) * 100}% + 8px), calc(100% - 10rem))` }}>
                 <p className="font-semibold">Week of {formatDate(weeks[hover].week, 'weekday')}</p>
                 <p className="tabular-nums">Planned {formatMinutes(weeks[hover].plannedMinutes)}</p>
-                <p className="tabular-nums">Logged {weeks[hover].loggedSeconds ? formatMinutes(weeks[hover].loggedSeconds / 60) : 'none'}</p>
+                <p>Finished {weeks[hover].finished ? formatMinutes(weeks[hover].finished) : 'none'}</p>
               </div>
             )}
           </div>
@@ -242,10 +307,10 @@ function WeeklyChart({ report }: { report: Report }) {
   )
 }
 
-/** Bar with 4px rounded top, square at the baseline. */
+/** A bar with one cut corner, like every window here. */
 function barPath(x: number, y: number, w: number, h: number) {
-  const r = Math.min(4, h, w / 2)
-  return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`
+  const c = Math.min(4, h)
+  return `M${x},${y + h} V${y + c} L${x + c},${y} H${x + w} V${y + h} Z`
 }
 
 function ActivityCalendar({ window }: { window: Window }) {
@@ -269,14 +334,14 @@ function ActivityCalendar({ window }: { window: Window }) {
   }
   const activeDays = [...act.entries()].filter(([d]) => d >= start && d <= end)
   return (
-    <section className="rounded-md border border-rule bg-raised p-4" aria-labelledby="act-h">
+    <section className="panel" aria-labelledby="act-h">
       <SectionHead title="Activity">
         <ViewToggle table={table} setTable={setTable} />
       </SectionHead>
       <h2 id="act-h" className="sr-only">
         Activity calendar
       </h2>
-      <p className="mb-3 text-xs text-ink-3">Actual activity, including optional Sunday work: logged minutes, completions and attempts. Separate from the streak.</p>
+      <p className="hint mb-3">Actual activity, including optional Sunday work: logged minutes, completions and attempts. Separate from the streak.</p>
       {activeDays.length === 0 ? (
         <Empty bare title="No activity recorded in this range">Checking a task, logging time or recording an attempt adds a day here.</Empty>
       ) : table ? (
@@ -307,9 +372,9 @@ function ActivityCalendar({ window }: { window: Window }) {
       ) : (
         <div className="relative overflow-x-auto">
           <div className="flex gap-[3px]" role="group" aria-label={`Activity calendar: ${activeDays.length} active days between ${formatDate(start)} and ${formatDate(end)}. Use the table view for details.`}>
-            <div className="mr-1 grid grid-rows-7 gap-[3px] text-[0.625rem] text-ink-3">
+            <div className="mr-1 grid grid-rows-7 gap-[3px] text-xs text-ink-3">
               {['Mon', '', 'Wed', '', 'Fri', '', 'Sun'].map((d, i) => (
-                <span key={i} className="h-[13px] leading-[13px]">
+                <span key={i} className="h-[15px] leading-[15px]">
                   {d}
                 </span>
               ))}
@@ -321,14 +386,14 @@ function ActivityCalendar({ window }: { window: Window }) {
                     key={d}
                     onMouseEnter={() => setHover(d)}
                     onMouseLeave={() => setHover(null)}
-                    className={cx('size-[13px] rounded-[3px]', d > end && 'opacity-0')}
+                    className={cx('size-[15px] ', d > end && 'opacity-0')}
                     style={{ background: `var(--heat-${level(d)})` }}
                   />
                 ))}
               </div>
             ))}
           </div>
-          <div className="mt-2 flex items-center justify-between text-[0.6875rem] text-ink-3">
+          <div className="mt-2 flex items-center justify-between text-xs text-ink-3">
             <span aria-live="polite">
               {hover
                 ? `${formatDate(hover, 'weekday')}: ${Math.round((act.get(hover)?.seconds ?? 0) / 60)} min, ${act.get(hover)?.completions ?? 0} completions, ${act.get(hover)?.attempts ?? 0} attempts`
@@ -337,7 +402,7 @@ function ActivityCalendar({ window }: { window: Window }) {
             <span className="flex items-center gap-1">
               Less
               {[0, 1, 2, 3, 4].map((l) => (
-                <span key={l} className="size-[11px] rounded-[2px]" style={{ background: `var(--heat-${l})` }} />
+                <span key={l} className="size-[11px] " style={{ background: `var(--heat-${l})` }} />
               ))}
               More
             </span>
@@ -361,19 +426,19 @@ function TopicTable({ report }: { report: Report }) {
   })
   const head = (k: SortKey, label: string, num = false) => (
     <th className={num ? 'num' : ''} aria-sort={sort.k === k ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-      <button className="inline-flex items-center gap-1 hover:text-ink" onClick={() => setSort((s) => ({ k, dir: s.k === k ? ((-s.dir) as 1 | -1) : -1 }))}>
+      <button className="inline-flex min-h-10 items-center gap-1 hover:text-ink" onClick={() => setSort((s) => ({ k, dir: s.k === k ? ((-s.dir) as 1 | -1) : -1 }))}>
         {label}
         {sort.k === k && (sort.dir === 1 ? <ArrowUp size={11} aria-hidden /> : <ArrowDown size={11} aria-hidden />)}
       </button>
     </th>
   )
   return (
-    <section className="mt-8" aria-labelledby="topics-h">
-      <h2 id="topics-h" className="mb-3 text-base font-semibold">
+    <section className="panel mt-4" aria-labelledby="topics-h">
+      <h2 id="topics-h" className="heading mb-3">
         Topics
       </h2>
-      <p className="-mt-2 mb-3 text-xs text-ink-3">Completion counts required tasks by primary topic. It is not a proficiency score. A watched lesson does not show coding ability.</p>
-      <div className="overflow-x-auto rounded-md border border-rule bg-raised">
+      <p className="hint -mt-2 mb-3">Completion counts required tasks by primary topic. It is not a proficiency score. A watched lesson does not show coding ability.</p>
+      <div className="overflow-x-auto">
         <table className="table min-w-[56rem]">
           <thead>
             <tr>
@@ -381,7 +446,7 @@ function TopicTable({ report }: { report: Report }) {
               <th>Progress</th>
               {head('remaining', 'Remaining', true)}
               {head('lastStudied', 'Last studied')}
-              {head('dueReviews', 'Due reviews', true)}
+              {head('dueReviews', 'Rematches', true)}
               {head('seconds', 'Hours logged', true)}
               <th>Evidence</th>
               <th>Next action</th>
@@ -435,8 +500,8 @@ function TopicRowView({ t, report, openDsa, setOpenDsa, nextTitle }: { t: TopicR
       {isDsa &&
         openDsa &&
         report.patterns.map((p) => (
-          <tr key={p.pattern} className="bg-paper text-[0.8125rem]">
-            <td className="pl-10 text-ink-2">
+          <tr key={p.pattern} className="bg-sunk text-sm">
+            <td className="!pl-6 text-ink-2">
               <Link className="hover:underline" to={`/practice?topic=${encodeURIComponent('Data structures and algorithms')}&subtopic=${encodeURIComponent(p.pattern)}`}>
                 {p.pattern}
               </Link>
@@ -459,8 +524,8 @@ function TopicRowView({ t, report, openDsa, setOpenDsa, nextTitle }: { t: TopicR
 
 function WeakAreas({ report }: { report: Report }) {
   return (
-    <section className="rounded-md border border-rule bg-raised p-4" aria-labelledby="weak-h">
-      <h2 id="weak-h" className="mb-3 text-base font-semibold">
+    <section className="panel" aria-labelledby="weak-h">
+      <h2 id="weak-h" className="heading mb-3">
         Where you needed help
       </h2>
       {report.weakAreas.length === 0 ? (
@@ -472,7 +537,7 @@ function WeakAreas({ report }: { report: Report }) {
               <li key={w.key} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-rule pb-2 last:border-0">
                 <p className="text-sm">
                   <strong className="font-semibold">{w.key}</strong>
-                  {!w.verdict && <span className="ml-2 rounded-xs bg-sunk px-1 text-xs text-ink-3">Too few attempts</span>}
+                  {!w.verdict && <span className="tag ml-2">Too few attempts</span>}
                   <span className="block text-ink-2">{w.text}</span>
                 </p>
                 <Link className="btn btn-sm" to={`/practice?${new URLSearchParams(isTopicName(w.key) ? { topic: w.key } : { topic: 'Data structures and algorithms', subtopic: w.key }).toString()}`}>
@@ -493,9 +558,9 @@ function isTopicName(k: string) {
 
 function ReviewLoad({ report }: { report: Report }) {
   return (
-    <section className="rounded-md border border-rule bg-raised p-4" aria-labelledby="load-h">
-      <h2 id="load-h" className="mb-3 text-base font-semibold">
-        Review load <span className="text-sm font-normal text-ink-3">· {report.reviewLoad.total} due or overdue</span>
+    <section className="panel" aria-labelledby="load-h">
+      <h2 id="load-h" className="heading mb-3">
+        Rematches due <span className="text-sm font-normal text-ink-3">· {report.reviewLoad.total} due or overdue</span>
       </h2>
       {report.reviewLoad.total === 0 ? (
         <Empty bare title="Nothing due">Open retries and recall checks show up here by topic and mistake type.</Empty>
@@ -532,14 +597,14 @@ function ReviewLoad({ report }: { report: Report }) {
 function RecentMistakes({ report }: { report: Report }) {
   const { taskById } = useApp()
   return (
-    <section className="mt-8" aria-labelledby="mist-h">
-      <h2 id="mist-h" className="mb-3 text-base font-semibold">
+    <section className="panel mt-4" aria-labelledby="mist-h">
+      <h2 id="mist-h" className="heading mb-3">
         Recent mistakes
       </h2>
       {report.recentMistakes.length === 0 ? (
-        <Empty title="No attempts yet">Mistakes you record with a hint, viewed solution or unsolved attempt are listed here.</Empty>
+        <Empty bare title="No attempts yet">Mistakes you record with a hint, viewed solution or unsolved attempt are listed here.</Empty>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-rule bg-raised">
+        <div className="overflow-x-auto">
           <table className="table">
             <thead>
               <tr>

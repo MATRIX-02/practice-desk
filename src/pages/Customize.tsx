@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ArrowLeft, X } from 'lucide-react'
-import { useApp, type PlanInput } from '../data/AppData'
+import { ArrowLeft, Shapes, X } from 'lucide-react'
+import { useApp } from '../data/AppData'
 import { formatDate, formatMinutes, WEEKDAY_SHORT } from '../domain/dates'
 import type { DateKey, Plan } from '../domain/types'
-import { AdaptiveOption, CustomPlanForm, DaysPicker, MinutesPicker, TemplatePlanForm } from '../components/PlanBuilder'
+import { AdaptiveOption, DaysPicker, MinutesPicker } from '../components/PlanBuilder'
+import { PlanWizard, useWizard } from '../components/PlanWizard'
 import { DiffView, useProposal } from '../components/SchedulePreview'
-import { PageHeader } from '../ui/ui'
+import { PageHead } from '../ui/PageHead'
+import { Dialog } from '../ui/ui'
 
 export default function CustomizePage() {
   const app = useApp()
   const { plan, actions, today } = app
-  const navigate = useNavigate()
   const [adaptive, setAdaptive] = useState(!!plan?.adaptive)
   const [minutes, setMinutes] = useState(plan?.dailyMinutes ?? 150)
   const [days, setDays] = useState<number[]>(plan?.studyDays ?? [1, 2, 3, 4, 5, 6])
@@ -19,8 +20,7 @@ export default function CustomizePage() {
   const [pauseFrom, setPauseFrom] = useState(today)
   const [pauseTo, setPauseTo] = useState(today)
   const [change, setChange] = useState<Partial<Plan> | null>(null)
-  const [switchTo, setSwitchTo] = useState<'template' | 'custom' | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [refocus, setRefocus] = useState(false)
   const diff = useProposal(change ? { plan: change } : null)
   if (!plan) return null
 
@@ -32,25 +32,15 @@ export default function CustomizePage() {
     setPaused([...out].sort())
   }
 
-  async function createPlan(input: PlanInput, newTopics: string[] = []) {
-    setBusy(true)
-    for (const name of newTopics) await actions.saveTopic({ id: 'topic-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, state: 'active', priority: 1 })
-    const ok = await actions.createPlan(input)
-    setBusy(false)
-    if (ok) navigate('/')
-  }
-
   return (
-    <div className="max-w-4xl">
-      <Link to="/settings" className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
-        <ArrowLeft size={14} aria-hidden /> Settings
-      </Link>
-      <div className="mt-3">
-        <PageHeader title="Customize plan" sub={`${plan.name} · started ${formatDate(plan.startDate)}. Changes apply from today forward; finished work, past dates, notes and attempts stay as they are.`} />
-      </div>
+    <div className="page">
+      <PageHead place="settings" compact title="Customize plan" sub={`${plan.name}. Changes apply from today on. Everything already done stays as it is.`}>
+        <Link to="/settings" className="btn"><ArrowLeft size={16} aria-hidden /> Settings</Link>
+      </PageHead>
+      <div className="page-body space-y-4">
 
-      <section className="mt-6 space-y-5" aria-labelledby="avail-h">
-        <h2 id="avail-h" className="text-base font-semibold">
+      <section className="panel space-y-6" aria-labelledby="avail-h">
+        <h2 id="avail-h" className="heading">
           Weekly availability
         </h2>
         <AdaptiveOption value={adaptive} onChange={setAdaptive} />
@@ -104,8 +94,8 @@ export default function CustomizePage() {
           </span>
         </div>
         {change && diff && (
-          <div className="rounded-md border border-rule bg-raised p-4">
-            <h3 className="mb-3 text-sm font-semibold">{change.adaptive ? 'Adaptive schedule' : 'Fixed schedule'} · {formatMinutes(change.dailyMinutes ?? plan.dailyMinutes)} a day</h3>
+          <div className="slab">
+            <h3 className="mb-3 text-[1.1rem] font-bold">{change.adaptive ? 'Adaptive schedule' : 'Fixed schedule'} · {formatMinutes(change.dailyMinutes ?? plan.dailyMinutes)} a day</h3>
             <DiffView diff={diff} />
             <div className="mt-4 flex justify-end gap-2 border-t border-rule pt-3">
               <button className="btn" onClick={() => setChange(null)}>
@@ -125,25 +115,37 @@ export default function CustomizePage() {
         )}
       </section>
 
-      <section className="mt-10 border-t border-rule pt-6" aria-labelledby="mode-h">
-        <h2 id="mode-h" className="text-base font-semibold">
-          Switch plan type
-        </h2>
-        <p className="mt-1 text-sm text-ink-2">Creates a new plan and makes it active. Completed tasks, attempts, notes and history carry over; the old plan stays available in Settings.</p>
-        <div className="mt-3 flex gap-2">
-          <button className="btn" aria-pressed={switchTo === 'template'} onClick={() => setSwitchTo('template')}>
-            40-week plan
-          </button>
-          <button className="btn" aria-pressed={switchTo === 'custom'} onClick={() => setSwitchTo('custom')}>
-            Build my own
-          </button>
-        </div>
-        {switchTo && (
-          <div className="mt-4 rounded-md border border-rule bg-raised p-5">
-            {switchTo === 'template' ? <TemplatePlanForm busy={busy} onSubmit={(p) => createPlan(p)} submitLabel="Create and switch" /> : <CustomPlanForm busy={busy} onSubmit={(p, t) => createPlan(p, t)} />}
-          </div>
-        )}
+      <section className="panel" aria-labelledby="refocus-h">
+        <h2 id="refocus-h" className="heading">Study something else</h2>
+        <p className="mt-1 max-w-prose text-ink-2">Answer the setup questions again. Finished tasks, attempts and notes carry over, and this plan stays in Settings.</p>
+        <button className="btn mt-4" onClick={() => setRefocus(true)}>
+          <Shapes size={16} aria-hidden /> Change what I study
+        </button>
       </section>
+      </div>
+      {refocus && <Refocus onClose={() => setRefocus(false)} />}
     </div>
+  )
+}
+
+/** The setup questions again, minus the character. */
+function Refocus({ onClose }: { onClose: () => void }) {
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const w = useWizard({ steps: ['focus', 'level', 'time', 'days', 'start', 'plan'] })
+  return (
+    <Dialog open wide title="Study something else" onClose={onClose}>
+      <PlanWizard
+        w={w}
+        busy={busy}
+        doneLabel="Switch to this plan"
+        onDone={async () => {
+          setBusy(true)
+          const ok = await w.save()
+          setBusy(false)
+          if (ok) navigate('/')
+        }}
+      />
+    </Dialog>
   )
 }

@@ -12,25 +12,29 @@ import { CATALOG_TOPICS, resolveTopic, subtopicsByTopic, taskSubtopic } from '..
 import type { Task } from '../domain/types'
 import { MinutesPicker } from '../components/PlanBuilder'
 import { DiffView, useProposal } from '../components/SchedulePreview'
-import { Dialog, Empty, PageHeader, StatusBadge } from '../ui/ui'
+import { Dialog, Empty, StatusBadge } from '../ui/ui'
+import { PageHead } from '../ui/PageHead'
+import { taskXp } from '../domain/power'
+import { GatePicture } from '../art/Scene'
 
 export default function PracticePage() {
   const [params] = useSearchParams()
   const [tab, setTab] = useState<'session' | 'library'>(params.get('tab') === 'library' ? 'library' : 'session')
   const tabs = useSelection<HTMLDivElement>(tab)
   return (
-    <div>
-      <PageHeader title="Practice" sub="Choose topics and minutes for an explained set, or browse every exercise.">
-        <div className="segmented sliding-nav" ref={tabs} role="tablist" aria-label="Practice view">
+    <div className="page">
+      <PageHead place="training" title="Training" sub="Extra practice, whenever you want it. Pick topics and minutes, or browse every exercise." />
+      <div className="page-body">
+        <div className="segmented sliding-nav" ref={tabs} role="tablist" aria-label="Training view">
           <button role="tab" className="tab" aria-selected={tab === 'session'} onClick={() => setTab('session')}>
-            <Sparkles size={14} aria-hidden /> Build a session
+            <Sparkles size={17} aria-hidden /> Build a session
           </button>
           <button role="tab" className="tab" aria-selected={tab === 'library'} onClick={() => setTab('library')}>
-            <Search size={14} aria-hidden /> Library
+            <Search size={17} aria-hidden /> Library
           </button>
         </div>
-      </PageHeader>
       {tab === 'session' ? <SessionBuilder /> : <Library />}
+      </div>
     </div>
   )
 }
@@ -99,8 +103,8 @@ function SessionBuilder() {
   const allTopics = [...CATALOG_TOPICS, ...customTopics.filter((t) => t.state === 'active' || !t.state).map((t) => t.name)]
 
   return (
-    <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(17rem,1fr)_minmax(0,2fr)]">
-      <section aria-label="Session settings" className="space-y-5">
+    <div className="mt-3 grid items-start gap-4 lg:grid-cols-[minmax(17rem,1fr)_minmax(0,1.7fr)]">
+      <section aria-label="Session settings" className="panel space-y-6">
         <div>
           <p className="label">Topics</p>
           <div className="flex flex-wrap gap-1.5">
@@ -158,23 +162,23 @@ function SessionBuilder() {
           </div>
         </fieldset>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4 accent-[var(--ink)]" checked={supplemental} onChange={(e) => setSupplemental(e.target.checked)} />
+          <input type="checkbox" className="size-4" checked={supplemental} onChange={(e) => setSupplemental(e.target.checked)} />
           Include supplemental exercises (labelled, not part of the workbook)
         </label>
       </section>
 
-      <section aria-labelledby="set-h" className="min-w-0">
+      <section aria-labelledby="set-h" className="panel">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="set-h" className="text-base font-semibold">
-            Suggested set
+          <h2 id="set-h" className="heading">
+            Training set
           </h2>
           <p className="text-sm tabular-nums" role="status">
-            <span className="font-semibold">{formatMinutes(result.totalMinutes)}</span> <span className="text-ink-3">of {formatMinutes(budget)}</span>
+            <span className="font-semibold">{formatMinutes(result.totalMinutes)}</span> <span className="text-ink-3">of {formatMinutes(budget)}</span>{result.items.length > 0 && <span className="sys-chip ml-3">+{result.items.reduce((n, it) => n + it.minutes, 0)} XP</span>}
           </p>
         </div>
         <div className="mt-3 space-y-3">
           {result.gaps.map((g) => (
-            <div key={g.topic} className="rounded-md border border-amber-rich bg-raised p-5 text-sm">
+            <div key={g.topic} className="bg-amber-wash p-5">
               <p className="flex items-center gap-2 font-semibold">
                 <span className="gold-chip"><AlertTriangle size={11} aria-hidden /> Content gap</span> {g.topic}
               </p>
@@ -188,7 +192,7 @@ function SessionBuilder() {
               {g.outline && (
                 <div className="mt-3">
                   <p className="font-medium">
-                    Suggested outline <span className="rounded-xs border border-rule-strong px-1 text-xs font-normal text-ink-3">Unsourced suggestion</span>
+                    Suggested outline <span className="tag ml-1">Unsourced suggestion</span>
                   </p>
                   <ol className="mt-1 list-decimal pl-5 text-ink-2">
                     {g.outline.map((o) => (
@@ -203,7 +207,7 @@ function SessionBuilder() {
             </div>
           ))}
           {result.blocked.length > 0 && (
-            <div className="rounded-md border border-rule bg-sunk p-4 text-sm">
+            <div className="inset p-5">
               <p className="font-semibold">Prerequisites first</p>
               <ul className="mt-1 space-y-2">
                 {result.blocked.map((b) => (
@@ -223,39 +227,42 @@ function SessionBuilder() {
             </div>
           )}
           {result.items.length === 0 && result.gaps.length === 0 && (
-            <Empty title="Nothing fits this budget">
+            <Empty bare title="Nothing fits this budget">
               {result.noFit ? (
                 <>
                   The shortest valid task is <strong>{titleLines(taskById.get(result.noFit.taskId)?.title ?? '').head}</strong> ({result.noFit.minutes} min). It needs {result.noFit.extra} more minutes. Tasks are never split without a real chapter boundary.
                 </>
               ) : (
-                'Everything in these topics is done and no reviews are due.'
+                'Everything in these topics is done and no rematches are due.'
               )}
             </Empty>
           )}
           {result.items.length > 0 && (
-            <ol className="space-y-2">
-              {result.items.map((it, i) => {
+            <ol className="grid gap-3">
+              {result.items.map((it) => {
                 const t = taskById.get(it.taskId)!
                 const isPinned = pinned.includes(it.taskId)
                 return (
-                  <li key={it.taskId} className="rounded-md border border-rule bg-raised px-4 py-3">
-                    <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-                      <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-sunk text-xs font-semibold tabular-nums">{i + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <Link to={`/practice/${t.id}${it.reviewId ? `?review=${encodeURIComponent(it.reviewId)}` : ''}`} className="block font-semibold hover:underline">
+                  <li key={it.taskId} className="quest trial" data-kind={t.kind}>
+                    <div className="quest-gate">
+                      <GatePicture look={it.reviewId ? 'rematch' : t.kind} />
+                      <p className="quest-gain"><span>+{it.minutes} XP</span></p>
+                    </div>
+                    <div className="quest-body">
+                      <div className="min-w-0">
+                        <Link to={`/practice/${t.id}${it.reviewId ? `?review=${encodeURIComponent(it.reviewId)}` : ''}`} className="quest-title !mt-0 block hover:underline">
                           {t.problemSlug ? problemName(t) : titleLines(t.title).head}
                         </Link>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-3">
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-3">
                           <span className={it.bucket === 'retry' || it.bucket === 'recall' ? 'gold-chip' : 'tag'}>{bucketLabel(it.bucket)}</span>
                           <span className="tabular-nums">{formatMinutes(it.minutes)}</span>
                           <span>· {t.topic}</span>
-                          {t.origin === 'supplemental' && <span className="rounded-xs border border-rule-strong px-1">Supplemental</span>}
+                          {t.origin === 'supplemental' && <span className="tag">Supplemental</span>}
                         </div>
                         {t.stopAt && t.kind === 'lesson' && <p className="text-sm text-ink-2">{t.stopAt.replace('\n', ' · ')}</p>}
                         <p className="mt-1 text-sm text-ink-2">{it.reason}</p>
                         {why === it.taskId && (
-                          <div className="mt-2 rounded-sm bg-sunk px-3 py-2 text-xs text-ink-2">
+                          <div className="mt-2 rounded-md bg-sunk px-4 py-3 text-sm text-ink-2">
                             <p>
                               <strong>Bucket:</strong> {bucketLabel(it.bucket)}. Order: pinned, due retries, recall checks, unfinished work, weak areas, then new material in plan order.
                             </p>
@@ -265,8 +272,7 @@ function SessionBuilder() {
                           </div>
                         )}
                       </div>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1 pl-9">
+                    <div className="mt-3 -ml-2 flex flex-wrap gap-1">
                       <button className="btn btn-ghost btn-sm" onClick={() => setExcluded((e) => [...e, it.taskId])} disabled={isPinned}>
                         <SkipForward size={13} aria-hidden /> Skip
                       </button>
@@ -279,6 +285,7 @@ function SessionBuilder() {
                       <button className="btn btn-ghost btn-sm" aria-expanded={why === it.taskId} onClick={() => setWhy(why === it.taskId ? null : it.taskId)}>
                         <HelpCircle size={13} aria-hidden /> Why this?
                       </button>
+                    </div>
                     </div>
                   </li>
                 )
@@ -293,7 +300,7 @@ function SessionBuilder() {
             )}
             {result.items.length > 0 && (
               <button className="btn btn-sm" onClick={() => setAddToday(true)}>
-                Add to today's plan…
+                Add to today's quests…
               </button>
             )}
             <span className="text-xs text-ink-3">Suggestions never change your plan unless you confirm a preview.</span>
@@ -318,7 +325,7 @@ function AddToToday({ ids, onClose }: { ids: string[]; onClose: () => void }) {
       open
       onClose={onClose}
       wide
-      title="Add to today's plan"
+      title="Add to today's quests"
       footer={
         <>
           <button className="btn" onClick={onClose}>
@@ -391,14 +398,14 @@ function Library() {
   }
   const topicAttempts = topic ? [...latest.values()].filter((a) => tasks.find((t) => t.id === a.taskId)?.topic === topic) : []
   return (
-    <div className="mt-5">
-      <div className="inset grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,2fr)_repeat(4,minmax(0,1fr))]">
+    <div className="panel mt-3">
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,2fr)_repeat(4,minmax(0,1fr))]">
         <div className="relative">
-          <Search size={15} aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3" />
+          <Search size={15} aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
           <label htmlFor="lib-q" className="sr-only">
             Search exercises
           </label>
-          <input id="lib-q" className="field pl-8" placeholder="Search exercises" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input id="lib-q" className="field !pl-9" placeholder="Search exercises" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <select aria-label="Topic" className="field" value={topic} onChange={(e) => setTopic(e.target.value)}>
           <option value="">All topics</option>
@@ -433,7 +440,7 @@ function Library() {
             [
               ['fresh', 'Fresh'],
               ['assisted', 'Previously assisted'],
-              ['due', 'Due reviews'],
+              ['due', 'Due for a rematch'],
               ['independent', 'Solved independently'],
             ] as [LibFilter, string][]
           ).map(([f, l]) => (
@@ -444,7 +451,7 @@ function Library() {
         </div>
       </div>
       {topic && (
-        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 rounded-md border border-rule bg-sunk px-4 py-2 text-sm">
+        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 inset px-5 py-3 text-sm">
           <span>
             <span className="text-ink-3">Your rating for {topic}: </span>
             <strong className="font-medium capitalize">{profile?.levels?.[topic] ?? 'not set'}</strong>
@@ -459,15 +466,16 @@ function Library() {
         {list.length} exercise{list.length === 1 ? '' : 's'}
       </p>
       {list.length === 0 ? (
-        <Empty title="No exercises match">Clear a filter or search for a different skill.</Empty>
+        <Empty bare title="No exercises match">Clear a filter or search for a different skill.</Empty>
       ) : (
-        <div className="mt-2 overflow-x-auto rounded-md border border-rule bg-raised">
+        <div className="mt-2 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
                 <th>Exercise</th>
                 <th>Topic</th>
                 <th className="num">Time</th>
+                <th className="num">XP</th>
                 <th>Status</th>
                 <th>Last outcome</th>
               </tr>
@@ -481,13 +489,14 @@ function Library() {
                       <Link to={`/practice/${t.id}`} className="font-medium hover:underline">
                         {t.problemSlug ? problemName(t) : titleLines(t.title).head}
                       </Link>
-                      <div className="text-xs text-ink-3">
+                      <div className="text-sm text-ink-3">
                         {t.origin === 'supplemental' ? 'Supplemental' : t.origin === 'custom' ? 'Your resource' : `Workbook day ${t.day}`} · {t.kind}
                         {taskSubtopic(t) ? ` · ${taskSubtopic(t)}` : ''}
                       </div>
                     </td>
                     <td className="text-ink-2">{t.topic}</td>
                     <td className="num">{t.minutes} min</td>
+                    <td className="num font-semibold text-sys-ink">+{taskXp(t)}</td>
                     <td>
                       <StatusBadge status={states[t.id]?.status ?? 'todo'} />
                     </td>

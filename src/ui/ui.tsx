@@ -13,17 +13,10 @@ const STATUS_ICON: Record<TaskStatus, typeof Circle> = { todo: Circle, started: 
 
 export function StatusBadge({ status, className }: { status: TaskStatus; className?: string }) {
   const Icon = STATUS_ICON[status]
-  const tone =
-    status === 'done'
-      ? 'border-ink bg-ink text-on-ink'
-      : status === 'revisit'
-        ? 'border-amber-rich bg-amber text-on-amber'
-        : status === 'started'
-          ? 'border-edge bg-raised text-ink'
-          : 'border-rule-strong bg-raised text-ink-3'
+  const tone = status === 'done' ? 'text-ink' : status === 'revisit' ? 'text-amber-ink' : status === 'started' ? 'text-ink' : 'text-ink-3'
   return (
-    <span className={cx('inline-flex h-[22px] items-center gap-1 rounded-full border px-2 text-[11.5px] font-medium whitespace-nowrap', tone, className)}>
-      <Icon size={11} strokeWidth={2.5} aria-hidden />
+    <span className={cx('inline-flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap', tone, className)}>
+      <Icon size={14} strokeWidth={2.5} aria-hidden />
       {STATUS_LABEL[status]}
     </span>
   )
@@ -45,26 +38,36 @@ export function CheckBox({ checked, onChange, label, disabled, describedBy }: { 
       <span
         aria-hidden
         className={cx(
-          'grid size-5 place-items-center rounded-[3px] border transition-[background-color,border-color,box-shadow] duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus)]',
-          checked ? 'border-ink bg-ink text-on-ink' : 'border-edge bg-raised shadow-[var(--cap-lift)]',
+          'grid size-6 place-items-center rounded-sm border-2 transition-[background-color,border-color,box-shadow] duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus)]',
+          checked ? 'border-pick bg-pick text-on-pick' : 'border-edge',
         )}
       >
-        {checked && <Check size={14} strokeWidth={3} className="animate-[check-pop_220ms_var(--ease-out-quart)]" />}
+        {checked && <Check size={14} strokeWidth={3} className="animate-rise" />}
       </span>
     </label>
   )
 }
 
+/** The check on a task: shows what kind of work it is until it is done. */
+export function Orb({ checked, onChange, label, disabled, describedBy, icon }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean; describedBy?: string; icon: ReactNode }) {
+  return (
+    <label className="orb">
+      <input type="checkbox" checked={checked} disabled={disabled} aria-label={label} aria-describedby={describedBy} onChange={(e) => onChange(e.target.checked)} />
+      <span aria-hidden>{checked ? <Check size={20} strokeWidth={3} /> : icon}</span>
+    </label>
+  )
+}
+
 // ---------- Meter (bar + raw counts) ----------
-export function Meter({ num, den, label, tone = 'teal', className }: { num: number; den: number; label: string; tone?: 'teal' | 'amber' | 'ink'; className?: string }) {
+export function Meter({ num, den, label, tone = 'leaf', className }: { num: number; den: number; label: string; tone?: 'leaf' | 'amber' | 'ink'; className?: string }) {
   const pct = den === 0 ? 0 : Math.min(100, (num / den) * 100)
-  const fill = tone === 'amber' ? 'bg-amber' : tone === 'teal' ? 'bg-ink' : 'bg-ink-3'
+  const fill = tone === 'amber' ? 'bg-amber-rich' : tone === 'leaf' ? 'bg-leaf' : 'bg-ink-3'
   return (
     <div className={cx('flex items-center gap-2', className)}>
-      <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={den} aria-valuenow={num} aria-valuetext={`${num} of ${den}`} className="h-1.5 flex-1 overflow-hidden rounded-full bg-track shadow-[var(--track-recess)]">
-        <div className={cx('h-full rounded-full transition-[width] duration-300', fill)} style={{ width: `${pct}%` }} />
+      <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={den} aria-valuenow={num} aria-valuetext={`${num} of ${den}`} className="h-1.5 flex-1 overflow-hidden bg-track">
+        <div className={cx('h-full transition-[width] duration-300', fill)} style={{ width: `${pct}%` }} />
       </div>
-      <span className="font-mono text-[0.6875rem] whitespace-nowrap text-ink-2">
+      <span className="text-sm whitespace-nowrap text-ink-2">
         {num} / {den}
       </span>
     </div>
@@ -100,20 +103,20 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
         onClose()
       }}
       className={cx(
-        'm-auto max-h-[min(88dvh,760px)] w-[calc(100vw-1.5rem)] overflow-hidden rounded-lg border border-rule-strong bg-raised p-0 text-ink shadow-[var(--lift-2)] backdrop:bg-[oklch(13%_0_0/0.4)] open:flex open:flex-col open:animate-rise',
+        'win m-auto max-h-[min(88dvh,760px)] w-[calc(100vw-1.5rem)] overflow-visible !p-0 text-ink backdrop:bg-[var(--scrim)] open:flex open:flex-col open:opens',
         wide ? 'max-w-3xl' : 'max-w-lg',
       )}
     >
-      <div className="flex items-center justify-between gap-4 border-b border-rule px-5 py-3">
-        <h2 id={id} className="display text-2xl">
+      <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-2">
+        <h2 id={id} className="display text-[1.7rem]">
           {title}
         </h2>
         <button className="btn btn-ghost btn-sm btn-icon" onClick={onClose} aria-label="Close dialog">
           <X size={16} />
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-      {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-rule bg-paper px-5 py-3">{footer}</div>}
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">{children}</div>
+      {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-rule px-6 py-4">{footer}</div>}
     </dialog>
   )
 }
@@ -127,7 +130,7 @@ export function Field({ label, hint, error, children, htmlFor }: { label: string
       </label>
       {children}
       {error ? (
-        <p className="mt-1 flex items-center gap-1 text-[0.8125rem] text-danger" id={`${htmlFor}-error`}>
+        <p className="mt-1 flex items-center gap-1 text-sm text-danger" id={`${htmlFor}-error`}>
           <AlertTriangle size={13} aria-hidden /> {error}
         </p>
       ) : hint ? (
@@ -140,8 +143,8 @@ export function Field({ label, hint, error, children, htmlFor }: { label: string
 // ---------- Empty state ----------
 export function Empty({ title, children, action, icon, bare }: { title: string; children?: ReactNode; action?: ReactNode; icon?: ReactNode; bare?: boolean }) {
   return (
-    <div className={cx('flex flex-col items-start gap-2', bare ? 'py-2' : 'inset px-5 py-5')}>
-      <div className="flex items-center gap-2 font-semibold text-ink">
+    <div className={cx('flex flex-col items-start gap-2', bare ? 'py-2' : 'panel')}>
+      <div className="flex items-center gap-2 text-[1.1rem] font-bold text-ink">
         {icon}
         {title}
       </div>
@@ -206,8 +209,8 @@ export function SyncIndicator({ compact, short }: { compact?: boolean; short?: b
     error: { icon: <AlertTriangle size={13} aria-hidden />, text: 'Save failed', tone: 'text-danger' },
   }[sync.state]
   return (
-    <div role="status" aria-live="polite" className={cx('flex items-center gap-1.5 text-[12px]', map.tone)} data-sync={sync.state}>
-      {map.icon}
+    <div role="status" aria-live="polite" className={cx('flex items-center gap-1.5 text-xs', compact ? 'px-1' : map.tone)} data-sync={sync.state}>
+      {!(compact && sync.state === 'saved') && map.icon}
       <span className={compact ? 'sr-only' : ''}>{map.text}</span>
     </div>
   )
@@ -223,10 +226,11 @@ export function Toasts() {
     return () => clearTimeout(t)
   }, [undo, dismissUndo])
   const showError = sync.state === 'error' && hidden !== sync.message
+  // On wide screens they keep to the left, so the hunter and the level at their feet stay clear.
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 px-3 lg:bottom-5" aria-live="polite">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 px-3 lg:bottom-6 lg:items-start lg:pl-[140px]" aria-live="polite">
       {showError && (
-        <div role="alert" className="pointer-events-auto flex max-w-xl items-start gap-3 rounded-md border border-[color-mix(in_oklch,var(--danger)_40%,transparent)] bg-raised px-4 py-3 text-sm shadow-[var(--lift-2)] animate-rise">
+        <div role="alert" className="win pointer-events-auto flex max-w-xl items-start gap-3 !px-5 !py-3 text-sm animate-rise">
           <AlertTriangle size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden />
           <p className="flex-1">{sync.message}</p>
           {sync.retry && (
@@ -240,10 +244,10 @@ export function Toasts() {
         </div>
       )}
       {undo && (
-        <div key={undo.id} className="pointer-events-auto flex items-center gap-3 rounded-md bg-instrument py-2 pr-2 pl-4 font-mono text-[0.8125rem] text-instrument-text shadow-[var(--lift-2)] animate-rise">
-          <span>{undo.label}</span>
+        <div key={undo.id} className="win pointer-events-auto flex max-w-full items-center gap-3 !py-2.5 !pr-3 !pl-6 text-sm font-semibold animate-rise">
+          <span className="line-clamp-2 max-w-[24rem]">{undo.label}</span>
           <button
-            className="btn btn-sm border-instrument-rule bg-instrument-raised text-instrument-text shadow-none hover:bg-instrument-raised"
+            className="btn btn-sm btn-primary"
             onClick={() => {
               undo.run()
               dismissUndo()
@@ -251,7 +255,7 @@ export function Toasts() {
           >
             <RotateCcw size={13} aria-hidden /> Undo
           </button>
-          <button className="btn btn-ghost btn-sm btn-icon text-instrument-muted hover:bg-instrument-raised" aria-label="Dismiss" onClick={dismissUndo}>
+          <button className="btn btn-ghost btn-sm btn-icon" aria-label="Dismiss" onClick={dismissUndo}>
             <X size={14} />
           </button>
         </div>
@@ -262,18 +266,6 @@ export function Toasts() {
 
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden className={cx('skeleton', className)} />
-}
-
-export function PageHeader({ title, children, sub }: { title: string; sub?: ReactNode; children?: ReactNode }) {
-  return (
-    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-rule pb-4">
-      <div className="min-w-0">
-        <h1 className="display text-[2rem] text-ink sm:text-[2.25rem]">{title}</h1>
-        {sub && <div className="mt-1 max-w-[72ch] text-[13.5px] text-ink-2">{sub}</div>}
-      </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
-    </header>
-  )
 }
 
 export function TopicTag({ topic, corrected }: { topic: string; corrected?: boolean }) {

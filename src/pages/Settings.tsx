@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Archive, Check, FlaskConical, LogOut, Pause, Pencil, Play, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { useAuth } from '../data/auth'
@@ -8,13 +8,12 @@ import { formatDate, formatMinutes, WEEKDAY_SHORT } from '../domain/dates'
 import { CATALOG_TOPICS, TOPIC_PREREQS } from '../domain/topics'
 import type { CustomResource, CustomTopic, Level } from '../domain/types'
 import { timeZones } from '../components/PlanBuilder'
-import { Dialog, Field, PageHeader, cx } from '../ui/ui'
+import { Dialog, Field, cx } from '../ui/ui'
+import { PageHead } from '../ui/PageHead'
 import { NotificationsSection } from '../components/NotificationsSettings'
 import { GitHubSettings } from '../code/GitHubSettings'
-import { useTimer } from '../components/timer'
 
 export default function SettingsPage() {
-  const timer = useTimer()
   const { user, logout, demo } = useAuth()
   const app = useApp()
   const navigate = useNavigate()
@@ -25,9 +24,16 @@ export default function SettingsPage() {
     if (location.hash) document.querySelector(location.hash)?.scrollIntoView()
   }, [])
   return (
-    <div className="max-w-4xl">
-      <PageHeader title="Settings" />
-      <Section title="Account">
+    <div className="page">
+      <PageHead place="settings" compact title="Settings" sub={plan ? `${plan.name} · ${formatMinutes(plan.dailyMinutes)} a day` : undefined} />
+      <div className="page-body grid items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)]">
+      <nav aria-label="Settings sections" className="panel sticky top-[76px] p-2 max-lg:hidden">
+        {[['account', 'Account'], ['time-zone', 'Time zone'], ['plan', 'Plan'], ['github', 'GitHub'], ['notifications', 'Reminders'], ['levels', 'Levels'], ['topics', 'Topics'], ['resources', 'Resources'], ['clear', 'Clear progress']].map(([id, label]) => (
+          <a key={id} href={'#' + id} className="block rounded-md px-3 py-2 font-semibold hover:bg-hover">{label}</a>
+        ))}
+      </nav>
+      <div className="min-w-0 space-y-4">
+      <Section title="Account" id="account">
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
           <div>
             <dt className="text-ink-3">Name</dt>
@@ -45,7 +51,6 @@ export default function SettingsPage() {
         <button
           className="btn mt-4"
           onClick={async () => {
-            timer.clearAll()
             await logout()
             navigate('/login', { replace: true })
           }}
@@ -54,7 +59,7 @@ export default function SettingsPage() {
         </button>
       </Section>
 
-      <Section title="Time zone">
+      <Section title="Time zone" id="time-zone">
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-72">
             <label className="label" htmlFor="tz">
@@ -75,7 +80,7 @@ export default function SettingsPage() {
 
       <Section title="Plan" id="plan">
         {plan && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rule px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="font-semibold">{plan.name}</p>
               <p className="text-sm text-ink-2 tabular-nums">
@@ -90,13 +95,13 @@ export default function SettingsPage() {
         {plans.length > 1 && (
           <div className="mt-3">
             <p className="label">Other plans (progress is shared across all of them)</p>
-            <ul className="divide-y divide-rule rounded-md border border-rule">
+            <ul className="rows">
               {plans
                 .filter((p) => p.id !== plan?.id)
                 .map((p) => (
-                  <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
+                  <li key={p.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                     <span>
-                      {p.name} <span className="text-ink-3">· {p.mode === 'template' ? '40-week' : 'custom'} · {formatMinutes(p.dailyMinutes)}/day</span>
+                      {p.name} <span className="text-ink-3">· {formatMinutes(p.dailyMinutes)}/day</span>
                     </span>
                     <button className="btn btn-sm" onClick={() => actions.switchPlan(p.id)}>
                       Switch to this plan
@@ -131,14 +136,17 @@ export default function SettingsPage() {
           </button>
         </Section>
       )}
+      </div>
+      </div>
     </div>
   )
 }
 
 function Section({ title, children, id }: { title: string; children: React.ReactNode; id?: string }) {
+  const heading = useId()
   return (
-    <section id={id} className="scroll-mt-20 border-b border-rule py-6" aria-labelledby={`${title}-h`}>
-      <h2 id={`${title}-h`} className="mb-4 text-base font-semibold">
+    <section id={id} className="panel scroll-mt-[76px]" aria-labelledby={heading}>
+      <h2 id={heading} className="heading mb-3">
         {title}
       </h2>
       {children}
@@ -154,8 +162,8 @@ function LevelsSection() {
     <Section title="Self-rated ability and prerequisites" id="levels">
       <p className="mb-3 text-sm text-ink-2">Your rating is kept separate from recorded outcomes. "Comfortable" or a waiver lets you test out of a prerequisite.</p>
       <details>
-        <summary className="link cursor-pointer text-[13px]">Edit ratings and waivers ({CATALOG_TOPICS.length} topics)</summary>
-      <div className="mt-3 overflow-x-auto rounded-md border border-rule">
+        <summary className="link cursor-pointer text-sm">Edit ratings and waivers ({CATALOG_TOPICS.length} topics)</summary>
+      <div className="mt-3 overflow-x-auto">
         <table className="table">
           <thead>
             <tr>
@@ -174,7 +182,7 @@ function LevelsSection() {
                 <tr key={t}>
                   <td className="font-medium">{t}</td>
                   <td>
-                    <select aria-label={`Your rating for ${t}`} className="field h-8 min-h-0 w-36 py-0" value={levels[t] ?? ''} onChange={(e) => actions.updateProfile({ levels: { ...levels, [t]: (e.target.value || undefined) as Level } })}>
+                    <select aria-label={`Your rating for ${t}`} className="field w-36" value={levels[t] ?? ''} onChange={(e) => actions.updateProfile({ levels: { ...levels, [t]: (e.target.value || undefined) as Level } })}>
                       <option value="">Not set</option>
                       <option value="new">New</option>
                       <option value="some">Some</option>
@@ -185,7 +193,7 @@ function LevelsSection() {
                   <td>
                     {unlocks.length ? (
                       <label className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" className="size-4 accent-[var(--ink)]" checked={!!waivers[t]} onChange={(e) => actions.updateProfile({ waivers: { ...waivers, [t]: e.target.checked } })} />
+                        <input type="checkbox" className="size-4" checked={!!waivers[t]} onChange={(e) => actions.updateProfile({ waivers: { ...waivers, [t]: e.target.checked } })} />
                         Waive
                       </label>
                     ) : (
@@ -225,12 +233,12 @@ function TopicsSection() {
     <Section title="Your topics" id="topics">
       <p className="mb-3 text-sm text-ink-2">Personal topics for anything the workbook does not cover. They have no content until you attach a real resource.</p>
       {topics.length > 0 && (
-        <ul className="mb-3 divide-y divide-rule rounded-md border border-rule">
+        <ul className="mb-3 rows">
           {topics.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+            <li key={t.id} className="flex flex-wrap items-center gap-3 py-3.5">
               <div className="min-w-0 flex-1">
                 <p className={cx('font-medium', t.state === 'archived' && 'text-ink-3 line-through')}>{t.name}</p>
-                <p className="text-xs text-ink-3">
+                <p className="hint">
                   {t.state ?? 'active'} · priority {['normal', 'medium', 'high'][t.priority ?? 0] ?? t.priority}
                   {t.weeklyMinutes ? ` · ${formatMinutes(t.weeklyMinutes)}/week goal` : ''}
                   {t.targetDate ? ` · target ${formatDate(t.targetDate)}` : ''}
@@ -263,7 +271,7 @@ function TopicsSection() {
         </ul>
       )}
       {editing ? (
-        <form onSubmit={submit} className="grid gap-4 rounded-md border border-rule bg-raised p-4 sm:grid-cols-2" noValidate>
+        <form onSubmit={submit} className="slab grid gap-x-8 gap-y-6 sm:grid-cols-2" noValidate>
           <Field label="Name" htmlFor="tp-name" error={error}>
             <input id="tp-name" className="field" value={editing.name} onChange={(e) => (setError(null), setEditing({ ...editing, name: e.target.value }))} />
           </Field>
@@ -356,14 +364,14 @@ function ResourcesSection() {
     <Section title="Your resources" id="resources">
       <p className="mb-3 text-sm text-ink-2">Every resource needs a real HTTPS link and an exact boundary. Offline exercises without a link are allowed when labelled as such.</p>
       {resources.length > 0 && (
-        <ul className="mb-3 divide-y divide-rule rounded-md border border-rule">
+        <ul className="mb-3 rows">
           {resources.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+            <li key={r.id} className="flex flex-wrap items-center gap-3 py-3.5">
               <div className="min-w-0 flex-1">
                 <p className="font-medium">
-                  {r.title} {r.offline && <span className="rounded-xs border border-rule-strong px-1 text-xs font-normal">Offline exercise</span>}
+                  {r.title} {r.offline && <span className="tag">Offline exercise</span>}
                 </p>
-                <p className="text-xs text-ink-3">
+                <p className="hint">
                   {r.topic} · {r.format} · {r.minutes} min · {r.boundary}
                 </p>
               </div>
@@ -378,7 +386,7 @@ function ResourcesSection() {
         </ul>
       )}
       {editing ? (
-        <form onSubmit={submit} className="grid gap-4 rounded-md border border-rule bg-raised p-4 sm:grid-cols-2" noValidate aria-label="Resource">
+        <form onSubmit={submit} className="slab grid gap-x-8 gap-y-6 sm:grid-cols-2" noValidate aria-label="Resource">
           <Field label="Title" htmlFor="rs-title" error={errors.title}>
             <input id="rs-title" className="field" value={editing.title} aria-invalid={!!errors.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
           </Field>
@@ -430,7 +438,6 @@ function ResourcesSection() {
 }
 
 function ClearProgressSection() {
-  const timer = useTimer()
   const { states, journal, attempts, reviews, sessions, frozenDays, plan, actions, today } = useApp()
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
@@ -475,7 +482,6 @@ function ClearProgressSection() {
               disabled={typed.trim().toUpperCase() !== 'CLEAR' || busy}
               onClick={async () => {
                 setBusy(true)
-                timer.clearAll()
                 const ok = await actions.clearProgress(restart)
                 setBusy(false)
                 if (ok) {
@@ -501,14 +507,14 @@ function ClearProgressSection() {
         <fieldset className="mt-4 space-y-2">
           <legend className="label">After clearing</legend>
           <label className="flex items-start gap-2 text-sm">
-            <input type="radio" name="restart" className="mt-1 accent-[var(--ink)]" checked={!restart} onChange={() => setRestart(false)} />
+            <input type="radio" name="restart" className="mt-1 " checked={!restart} onChange={() => setRestart(false)} />
             <span>
               Keep the plan's dates
               <span className="block text-ink-3">Past days show as missed.</span>
             </span>
           </label>
           <label className="flex items-start gap-2 text-sm">
-            <input type="radio" name="restart" className="mt-1 accent-[var(--ink)]" checked={restart} onChange={() => setRestart(true)} disabled={!plan || plan.startDate >= today} />
+            <input type="radio" name="restart" className="mt-1 " checked={restart} onChange={() => setRestart(true)} disabled={!plan || plan.startDate >= today} />
             <span>
               Restart the plan from today
               <span className="block text-ink-3">Day 1 moves to today; nothing counts as missed.</span>

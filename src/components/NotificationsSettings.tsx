@@ -26,17 +26,17 @@ export function NotificationsSection() {
   }
 
   return (
-    <section id="notifications" className="scroll-mt-20 border-b border-rule py-6" aria-labelledby="notif-h">
-      <h2 id="notif-h" className="mb-1 text-[15px] font-semibold">
+    <section id="notifications" className="panel scroll-mt-[76px]" aria-labelledby="notif-h">
+      <h2 id="notif-h" className="heading mb-1">
         App and reminders
       </h2>
-      <p className="mb-4 max-w-prose text-[13px] text-ink-2">Install Practice Desk on your phone and get one daily reminder when tasks or reviews are waiting. These settings apply to this device only.</p>
+      <p className="mb-4 max-w-prose text-sm text-ink-2">Install Practice Desk on your phone and get one daily reminder when tasks or reviews are waiting. These settings apply to this device only.</p>
 
       <div className="grid gap-5 md:grid-cols-2">
         <div className="space-y-2">
           <p className="label">Install</p>
           {pwa.standalone ? (
-            <p className="flex items-center gap-2 text-[13px]">
+            <p className="flex items-center gap-2 text-sm">
               <Check size={14} aria-hidden /> Running as an installed app.
             </p>
           ) : pwa.canInstall ? (
@@ -44,29 +44,29 @@ export function NotificationsSection() {
               <Download size={14} aria-hidden /> Install Practice Desk
             </button>
           ) : isIOS() ? (
-            <p className="text-[13px] text-ink-2">
+            <p className="text-sm text-ink-2">
               On iPhone or iPad: tap <Share size={13} className="inline align-[-2px]" aria-label="Share" /> Share in Safari, then <strong className="font-semibold text-ink">Add to Home Screen</strong>. Notifications on iOS work only from the installed app (iOS 16.4+).
             </p>
           ) : (
-            <p className="text-[13px] text-ink-2">Use your browser's menu to install (Chrome: ⋮ → Install app / Add to Home screen). The install button appears here when the browser offers it.</p>
+            <p className="text-sm text-ink-2">Use your browser's menu to install (Chrome: ⋮ → Install app / Add to Home screen). The install button appears here when the browser offers it.</p>
           )}
         </div>
 
         <div className="space-y-3">
           <p className="label">Daily reminder</p>
-          <label className="flex items-center gap-2 text-[13px]">
-            <input type="checkbox" className="size-4 accent-[var(--ink)]" disabled={!loaded} checked={settings.enabled} onChange={(e) => enable(e.target.checked)} />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4" disabled={!loaded} checked={settings.enabled} onChange={(e) => enable(e.target.checked)} />
             Remind me on days with unfinished work
           </label>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="text-[13px] text-ink-2" htmlFor="remind-time">
+            <label className="text-sm text-ink-2" htmlFor="remind-time">
               At
             </label>
             <input id="remind-time" type="time" className="field w-32" value={settings.time} onChange={(e) => update({ time: e.target.value || '19:00' })} />
-            <span className="text-[12.5px] text-ink-3">{tz}</span>
+            <span className="text-xs text-ink-3">{tz}</span>
           </div>
-          <label className="flex items-center gap-2 text-[13px]">
-            <input type="checkbox" className="size-4 accent-[var(--ink)]" checked={settings.reviews} onChange={(e) => update({ reviews: e.target.checked })} />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4" checked={settings.reviews} onChange={(e) => update({ reviews: e.target.checked })} />
             Include reviews that are due
           </label>
           <button
@@ -82,14 +82,14 @@ export function NotificationsSection() {
             <BellRing size={14} aria-hidden /> Send a test reminder
           </button>
           {msg && (
-            <p role="status" className="text-[13px] text-ink">
+            <p role="status" className="text-sm text-ink">
               {msg}
             </p>
           )}
         </div>
       </div>
 
-      <details className="mt-4 text-[12.5px] text-ink-3">
+      <details className="mt-4 text-xs text-ink-3">
         <summary className="cursor-pointer">How reminders are delivered</summary>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           <li>While Practice Desk is open (even in a background tab), the reminder fires at your chosen time.</li>

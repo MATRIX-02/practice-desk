@@ -74,6 +74,7 @@ export interface PlanInput {
   resourcePrefs?: string[]
   priorities?: Record<string, number>
   levels?: Profile['levels']
+  /** Saved with the plan, so setup is one write. */
 }
 
 export interface AppData {

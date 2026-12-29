@@ -8,13 +8,22 @@ test.describe.configure({ mode: 'serial' })
 const email = `e2e-${process.env.E2E_RUN ?? Date.now()}@example.test`
 const password = 'practice-123'
 
-async function onboardTemplate(page: Page) {
-  await page.getByRole('radio', { name: /Use the 40-week plan/ }).click()
-  await expect(page.getByText('Original start: Monday, 21 December 2026')).toBeVisible()
-  await expect(page.getByText(/Finishes Saturday, 25 September 2027/)).toBeVisible()
+async function setUp(page: Page) {
+  const next = () => page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'What do you want to get good at?' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: 'Everything' }).click()
+  await next()
+  await next()
+  await page.getByRole('button', { name: /^2 h 30 min/ }).click()
+  await next()
+  await next()
+  await page.getByRole('button', { name: /^Tomorrow/ }).click()
+  await next()
+  await expect(page.getByText('Saturday, 25 September 2027')).toBeVisible()
   // These fixtures pin Day 4 after three skipped days. Exercise the original fixed calendar.
   await page.getByRole('checkbox', { name: /Adaptive schedule/ }).uncheck()
-  await page.getByRole('button', { name: 'Start the 40-week plan' }).click()
+  await page.getByRole('button', { name: 'Start day one' }).click()
   await page.waitForURL('/')
 }
 
@@ -31,7 +40,7 @@ test('login → check Day 4 → undo → persists → hint schedules a review �
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Create account' }).click()
   await page.waitForURL('**/onboarding')
-  await onboardTemplate(page)
+  await setUp(page)
 
   // A new account starts at zero (acceptance 8).
   await page.goto('/reports?today=2026-12-24')
@@ -84,10 +93,11 @@ test('login → check Day 4 → undo → persists → hint schedules a review �
   await synced(page)
 
   // The review is scheduled two days later.
-  await page.getByRole('link', { name: 'Reviews', exact: true }).first().click()
+  await page.getByRole('link', { name: 'Rematches', exact: true }).first().click()
   await page.getByRole('tab', { name: /Upcoming/ }).click()
   await expect(page.getByText('Contains Duplicate')).toBeVisible()
-  await expect(page.getByText(/Sat 26 Dec \(in 2 days\)/)).toBeVisible()
+  await expect(page.getByText('Sat 26 Dec', { exact: true })).toBeVisible()
+  await expect(page.getByText(/^in 2 days$/i)).toBeVisible()
 
   // Two days later: fresh attempt from the queue, solved independently.
   await page.goto('/reviews?today=2026-12-26')
@@ -183,14 +193,8 @@ test('clear progress resets completions and reviews but keeps the plan', async (
   await expect(page.getByText('Record an outcome on a coding task')).toBeVisible()
 })
 
-test('week navigation, timer and quick find work with reduced motion and without WebGL', async ({ page }) => {
+test('week navigation, the tower and quick find work with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.addInitScript(() => {
-    const getContext = HTMLCanvasElement.prototype.getContext
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: Parameters<typeof getContext>) {
-      return args[0] === 'webgl2' ? null : getContext.apply(this, args)
-    } as typeof getContext
-  })
   await page.goto('/login?today=2026-12-24')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
@@ -200,47 +204,52 @@ test('week navigation, timer and quick find work with reduced motion and without
   await expect(row(page, 'd005-practice')).toBeVisible()
   await week.getByRole('link', { name: /Thu 24 Dec/ }).click()
   await expect(row(page, 'd004-practice')).toBeVisible()
-  const dial = page.getByRole('slider', { name: 'Focus goal' })
-  await page.getByRole('button', { name: '25 min' }).click()
-  await dial.press('ArrowRight')
-  await expect(dial).toHaveAttribute('aria-valuenow', '30')
-  await page.getByRole('button', { name: 'Start timer' }).click()
-  await page.getByRole('link', { name: 'Roadmap' }).click()
-  await page.getByRole('button', { name: 'Pause timer' }).click()
-  await page.reload()
-  await page.getByRole('link', { name: 'Return to Contains Duplicate' }).click()
-  await expect(page.getByText(/30 min goal/)).toBeVisible()
-  await page.getByRole('button', { name: 'Resume', exact: true }).click()
-  await page.getByRole('button', { name: 'Discard timer' }).click()
-  await page.getByRole('button', { name: 'Discard', exact: true }).click()
-  await expect(dial).toBeVisible()
+  // The hunter is shown, and stands still.
+  await expect(page.locator('.hunter .living img')).toBeVisible()
+  await page.getByRole('link', { name: 'Tower', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'The Tower' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Bosses' }).click()
+  await expect(page.getByRole('heading', { name: 'Java models' })).toBeVisible()
   await page.keyboard.press('Control+k')
   const find = page.getByRole('combobox', { name: 'Search tasks and pages' })
   await find.fill('d004-lesson')
   await find.press('Enter')
   await expect(page).toHaveURL(/practice\/d004-lesson/)
-  await page.getByRole('link', { name: 'Today', exact: true }).click()
+  await page.getByRole('link', { name: 'Quests', exact: true }).click()
   await expect(count(page)).toHaveText('0 of 3 done')
 })
 
-test('dragging the dial sets a session goal and logging time leaves the checklist unchanged', async ({ page }) => {
+test('logging minutes adds study time and leaves the checklist and the level unchanged', async ({ page }) => {
   await page.goto('/login?today=2026-12-24')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  const dial = page.getByRole('slider', { name: 'Focus goal' })
-  await expect(dial).toBeVisible()
-  const rect = (await dial.boundingBox())!
-  await page.mouse.move(rect.x + rect.width / 2, rect.y + 10)
-  await page.mouse.down()
-  await page.mouse.move(rect.x + rect.width - 10, rect.y + rect.height / 2, { steps: 8 })
-  await page.mouse.up()
-  await expect(dial).toHaveAttribute('aria-valuenow', '95')
-  await page.getByRole('button', { name: 'Start timer' }).click()
-  await expect(page.getByText(/95 min goal/)).toBeVisible()
-  await page.clock.setFixedTime(new Date(Date.now() + 61_000))
-  await page.getByRole('button', { name: 'Stop & log' }).click()
-  await expect(page.locator('dt', { hasText: 'Logged' }).locator('..')).toContainText('1 min')
+  await page.waitForURL('/')
+  const task = row(page, 'd004-build')
+  await task.getByRole('button', { name: 'Details' }).click()
+  await expect(task.getByRole('button', { name: 'Log', exact: true })).toBeDisabled()
+  await task.getByLabel('Log minutes').fill('25')
+  await task.getByRole('button', { name: 'Log', exact: true }).click()
+  await expect(page.locator('dt', { hasText: 'Logged' }).locator('..')).toContainText('25 min')
   await expect(count(page)).toHaveText('0 of 3 done')
+  await expect(page.getByRole('region', { name: 'Streak and level' })).toContainText('0 / 100 XP')
+  await synced(page)
+})
+
+test('a finished task moves the level, and enough of them earn the next one', async ({ page }) => {
+  await page.goto('/login?today=2026-12-24')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.waitForURL('/')
+  const hud = page.getByRole('region', { name: 'Streak and level' })
+  await expect(hud).toContainText('Level 1')
+  await box(page, 'd004-practice').check()
+  await expect(hud).toContainText('60 / 100 XP')
+  await box(page, 'd004-build').check()
+  await expect(hud).toContainText('Level 2')
+  await page.goto('/reports?today=2026-12-24')
+  await expect(page.getByText('Short blade').first()).toBeVisible()
+  await expect(page.locator('dt', { hasText: 'Power' }).locator('..')).toContainText('1')
   await synced(page)
 })

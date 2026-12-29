@@ -12,11 +12,11 @@ const REPO_NAME = /^[A-Za-z0-9._-]{1,100}$/
 export function GitHubSettings() {
   const { connection } = useGit()
   return (
-    <section id="github" className="scroll-mt-20 border-b border-rule py-6" aria-labelledby="github-h">
-      <h2 id="github-h" className="mb-1 text-[15px] font-semibold">
+    <section id="github" className="panel scroll-mt-[76px]" aria-labelledby="github-h">
+      <h2 id="github-h" className="heading mb-1">
         GitHub
       </h2>
-      <p className="mb-4 max-w-prose text-[13px] text-ink-2">
+      <p className="mb-4 max-w-prose text-sm text-ink-2">
         Turn on auto-save, and every time you press Save in the code workspace, that task's code goes to your own repository, neatly organised, with notes and an index.
       </p>
       <ConnectPanel />
@@ -45,10 +45,10 @@ function ConnectPanel() {
     }
   }
 
-  if (restoring && !connection) return <p className="text-[13px] text-ink-2" role="status">Reconnecting to GitHub…</p>
+  if (restoring && !connection) return <p className="text-sm text-ink-2" role="status">Reconnecting to GitHub…</p>
   if (connection)
     return (
-      <div className="flex flex-wrap items-center gap-3 text-[13px]">
+      <div className="flex flex-wrap items-center gap-3 text-sm">
         <span className="inline-flex items-center gap-1.5">
           <Check size={14} aria-hidden /> Connected as <strong className="font-semibold">@{connection.login}</strong> on this device
         </span>
@@ -92,11 +92,11 @@ function ConnectPanel() {
           </button>
         </div>
       )}
-      <label className="flex items-center gap-2 text-[13px]">
-        <input type="checkbox" className="size-4 accent-[var(--ink)]" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="size-4" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
         Remember on this device (stays connected after refresh)
       </label>
-      <details open={demoMode} className="text-[13px]">
+      <details open={demoMode} className="text-sm">
         <summary className="link cursor-pointer">{demoMode ? 'Connect with a personal access token' : 'Use a personal access token instead (limit access to one repository)'}</summary>
         <form
           className="mt-3 max-w-md space-y-3"
@@ -124,7 +124,7 @@ function ConnectPanel() {
         </form>
       </details>
       {error && (
-        <p role="alert" className="flex items-start gap-2 text-[13px] text-danger">
+        <p role="alert" className="flex items-start gap-2 text-sm text-danger">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden /> {error}
         </p>
       )}
@@ -180,8 +180,8 @@ function AutoSavePanel() {
     <div className="mt-5 max-w-2xl space-y-4 border-t border-rule pt-5">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-[14px] font-semibold">Auto-save to GitHub</p>
-          <p className="text-[12.5px] text-ink-3">{on ? `On · saving to ${prefs!.repo}` : 'Off. Turn it on to save code from Practice Desk to a repository.'}</p>
+          <p className="text-sm font-semibold">Auto-save to GitHub</p>
+          <p className="text-xs text-ink-3">{on ? `On · saving to ${prefs!.repo}` : 'Off. Turn it on to save code from Practice Desk to a repository.'}</p>
         </div>
         {on && (
           <button className="btn" onClick={() => save({ ...prefs!, enabled: false })}>
@@ -191,7 +191,7 @@ function AutoSavePanel() {
       </div>
 
       {on ? (
-        <div className="space-y-3 text-[13px]">
+        <div className="space-y-3 text-sm">
           <a className="link inline-flex items-center gap-1" href={`https://github.com/${prefs!.repo}`} target="_blank" rel="noreferrer">
             Open {prefs!.repo} <ExternalLink size={13} />
           </a>
@@ -216,14 +216,14 @@ function AutoSavePanel() {
               Repository name
             </label>
             <div className="flex max-w-md items-center gap-2">
-              <span className="mono shrink-0 text-[13px] text-ink-3">{login}/</span>
+              <span className="mono shrink-0 text-sm text-ink-3">{login}/</span>
               <input id="gh-repo" className="field" placeholder="dsa-practice" value={name} onChange={(e) => (setName(e.target.value), setExists(null), setError(''))} autoComplete="off" />
             </div>
             <p className="hint mt-1">If it doesn't exist, Practice Desk creates it as a public repository.</p>
           </div>
           <LayoutChoice value={layout} onChange={setLayout} />
           {exists ? (
-            <div role="alert" className="rounded-md border border-amber-rich p-3 text-[13px]">
+            <div role="alert" className="rounded-md bg-amber-wash p-4 text-sm">
               <p className="flex items-start gap-2">
                 <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden />
                 <span>
@@ -248,7 +248,7 @@ function AutoSavePanel() {
             </button>
           )}
           {error && (
-            <p role="alert" className="flex items-start gap-2 text-[13px] text-danger">
+            <p role="alert" className="flex items-start gap-2 text-sm text-danger">
               <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden /> {error}
             </p>
           )}
@@ -270,7 +270,7 @@ function LayoutChoice({ value, onChange }: { value: GitHubSyncPrefs['layout']; o
           By week and day
         </button>
       </div>
-      <p className="hint mt-1 font-mono text-[11.5px]">
+      <p className="hint mt-1 font-mono text-xs">
         {value === 'topic' ? 'dsa/hashing/contains-duplicate/Solution.java · java/day-004-use-hashset-add…/' : 'week-01/day-004-contains-duplicate/Solution.java'}
       </p>
     </fieldset>

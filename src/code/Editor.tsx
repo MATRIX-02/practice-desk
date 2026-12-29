@@ -59,18 +59,18 @@ export function Editor({ file, change }: { file: SourceFile; change: (f: SourceF
   }, [wrap, wrapping])
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 border-b border-instrument-rule px-3 py-2">
-        <select aria-label="Language" className="ikey" value={language} onChange={e => {
+      <div className="flex flex-wrap items-center gap-2 border-b border-night-rule px-3 py-2">
+        <select aria-label="Language" className="btn btn-sm" value={language} onChange={e => {
           change({ ...file, path: file.path.replace(/\.[^./]+$/, '') + '.' + e.target.value })
         }}>{Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
         <input aria-label="File path" value={file.path} onChange={e => change({ ...file, path: e.target.value })}
-          className="w-28 min-w-0 flex-1 rounded-sm px-1 py-1 font-mono text-xs text-instrument-text hover:bg-instrument-raised" />
-        <button className="ikey" title="Undo edit" aria-label="Undo edit" onClick={() => editor.current && undo(editor.current)}><Undo2 size={14} /></button>
-        <button className="ikey" title="Redo edit" aria-label="Redo edit" onClick={() => editor.current && redo(editor.current)}><Redo2 size={14} /></button>
-        <button className="ikey" aria-pressed={wrap} title="Wrap lines" aria-label="Wrap lines" onClick={() => setWrap(!wrap)}><WrapText size={14} /></button>
+          className="order-first w-full min-w-0 rounded-sm sm:order-none sm:w-28 sm:flex-1 px-2 py-1.5 font-mono text-sm text-night-text hover:bg-night-raised" />
+        <button className="btn btn-sm btn-icon" title="Undo edit" aria-label="Undo edit" onClick={() => editor.current && undo(editor.current)}><Undo2 size={14} /></button>
+        <button className="btn btn-sm btn-icon" title="Redo edit" aria-label="Redo edit" onClick={() => editor.current && redo(editor.current)}><Redo2 size={14} /></button>
+        <button className="btn btn-sm btn-icon" aria-pressed={wrap} title="Wrap lines" aria-label="Wrap lines" onClick={() => setWrap(!wrap)}><WrapText size={14} /></button>
       </div>
       <div ref={host} className="source-host" />
-      <div className="flex flex-wrap justify-between gap-2 border-t border-instrument-rule px-4 py-2 font-mono text-xs text-instrument-muted">
+      <div className="flex flex-wrap justify-between gap-2 border-t border-night-rule px-4 py-2 text-sm text-night-muted">
         <span>{position}</span><span>Esc then Tab to leave editor</span>
       </div>
     </>

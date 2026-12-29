@@ -5,16 +5,19 @@ primary_target: "src/App.tsx"
 related_targets: []
 ---
 
-# Surface brief: Practice Desk app (Today, Roadmap, Practice, Reviews, Reports, Settings)
+# Surface brief: Practice Desk app (every screen)
 
-Mode: Operate. Redesign: the previous warm/navy/teal world is discarded. Audience and job unchanged (see PRODUCT.md).
-Constraints: Website-Prompt.md §4 layout (sidebar, two-thirds checklist, mobile bottom bar), a11y, 1366×768 and 390 px.
+Mode: Operate. Direction of 29 Dec 2026 (second, refined the same day: sharper living hunter, modern interface): the key art of an anime game over the study plan, after two key visuals the user supplied. Earlier directions and why the user rejected them are in DESIGN.md. Audience and job unchanged (see PRODUCT.md).
+Constraints: floating dock on phones, left rail on wide screens, the next task and its primary action visible at 1366 × 768, works at 390 px, WCAG AA, no status dots, no emoji icons, no timer.
 
 ## Direction contract
 
-- THESIS: The study desk is drawn in impeccable.style's own instrument language: grey paper, near-black ink, and a few lit indicators. It refuses colour as decoration. Colour appears only as a teal LED or a gold highlight.
-- OWN-WORLD: Achromatic paper (oklch 97.8% 0), white raised panels (99.5%), deep insets (95%) and recessed tracks (92%), with ink at 20–22%. Hairlines are ink at 8%; control edges are ink at 45%. Patina teal (70% .12 188) is used only for LED dots and the focus ring (43% .074 188). Kinpaku gold (84% .19 80) is used only for highlight chips and review state. Alumni Sans 200–300 sets page titles and the tracked-uppercase wordmark; Albert Sans sets text; JetBrains Mono sets metadata, tabs, ranges and the timer. White 3px buttons have dark hairlines, primary buttons are solid ink, segmented pills sit in recessed tracks with LEDs, keycap cards and terminal-dark instrument panels complete it. The dark theme is the instrument palette (17/24/31% neutral), never blue.
-- STORY: The learner opens Today, sees three keycap-clean rows with exact mono ranges and a gold "Next up" chip, checks them off (an LED lights teal), logs an outcome, and sees the review queue and reports in the same quiet grey.
-- FIRST VIEWPORT: On desktop, a docs-style sidebar (paper, hairline right edge, tracked uppercase wordmark, text nav with a teal LED on the active item). The header has a thin Alumni Sans date (about 2.75rem) with a mono metadata line and keycap controls. The checklist takes two thirds; a rail of white panels holds the next review (gold), the streak and the recommendation. The next row carries a gold mono "Next up" chip and a solid-ink primary resource button.
-- FORM: seed: none (pinned). World: "Follow the https://impeccable.style/ design entirely" (user, this session). First surface: Website-Prompt.md §4, "On desktop, give roughly two thirds of the Today page to the checklist… Use a desktop sidebar with Today, Roadmap, Practice, Reviews and Reports."
+- THESIS: Today's work is a set of gates, and clearing them visibly makes the hunter stronger. The game never hides the exact task, link or stop point.
+- OWN-WORLD: Inked manhwa key art, violet and pink sky, cyan light; indigo ground by night and azure by day.
+- STORY: The learner picks the next gate, does the work and clears it: both the hunter's eyes erupt in flame, they smile, the XP counts up.
+- FIRST VIEWPORT: The hunter's painting across the whole screen. Left, on its dark side: the day, the week, the next gate as one large painted card and the others beneath it. Right: the hunter, with the level card at their feet.
+- FORM: seed: none (pinned by the user). "make it like tower of hell type or solo leveling so we level up and game type"; "full body animations", "character view in games", "dungeons and weapons"; then "fine with it being a 2d website instead of 3d but need look and feel of solo levelling"; then "I didnt want it in 3d animore, but more like anime style" ; then "i dont like the current layout. I wanted the artwork to look like this [two key visuals] instead of a 3d bad looking UI" and "rework on all the pages"; then "The artwork are good", but the character "look very blurred or low quality", wants "some kind of animation from them, like how a blue light flows from [the] eyes", "better interface design as it looks old interface and better animations" (user, 28 and 29 Dec 2026).
 - FINISH: "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"
+
+Signature interaction: clearing a gate. The hunter's eyes erupt and they smile. The user asked for this in place of a banner (29 Dec 2026).
+Raster provenance: `src/assets/art/` was generated for this project with Animagine XL 4.0 (Open RAIL++-M), run locally, enlarged with Real-ESRGAN anime 6B and lightly redrawn. Motion maps were made with anime-segmentation. Prompts name no artist, series or existing character.

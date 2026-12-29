@@ -1,18 +1,18 @@
 # Practice Desk
 
-A personal study workspace for a 40-week software-engineering plan: what to open, where to stop, what to build and what still needs practice. Built with React, TypeScript, Vite, React Router, Tailwind CSS, Firebase Authentication and Cloud Firestore.
+A personal study workspace that plays like a tower-climbing game. It builds a software-engineering study plan from your answers, and shows what to open, where to stop, what to build and what still needs practice. Every week of the plan is a floor, every task is a gate, and finished work levels up your hunter. Built with React, TypeScript, Vite, React Router, Tailwind CSS, Firebase Authentication and Cloud Firestore.
 
 The curriculum is the bundled, read-only template `public/curriculum/engineering-40w-v1.json` (copied from `Study-Plan.json`). It is validated on load, and user changes are stored separately under `users/{uid}`.
 
-![Today: the Day 4 checklist with exact LeetCode, video-range and build steps](docs/screenshots/today.png)
+![Quests at night: the day's gates with exact LeetCode, video-range and build steps, beside the hunter's painting](docs/screenshots/today-dark.png)
 
-| Focused practice | Dark theme | Phone |
+| Practice session | Day theme | Phone |
 | --- | --- | --- |
-| ![Focused practice with the timer and scratchpad](docs/screenshots/session.png) | ![Today in the dark theme](docs/screenshots/today-dark.png) | ![Today at 390 px](docs/screenshots/mobile.png) |
+| ![A practice session with notes and outcome](docs/screenshots/session.png) | ![Quests in the day theme](docs/screenshots/today.png) | ![Quests at 390 px](docs/screenshots/mobile.png) |
 
 | Code workspace | Daily journal |
 | --- | --- |
-| ![Java draft beside the exercise and outcome tabs](docs/screenshots/code.png) | ![Daily journal with a solved exercise, a video and logged study time](docs/screenshots/journal.png) |
+| ![Java draft beside the exercise and outcome tabs](docs/screenshots/code.png) | ![The daily log beside the month and plan progress](docs/screenshots/journal.png) |
 
 Screenshots are from the development demo mode with sample progress.
 
@@ -24,12 +24,12 @@ Choose **Code** on a task or **Code & GitHub** in a practice session. Use the fi
 2. Choose an initialized repository and an existing branch. Select up to 12 UTF-8 files of at most 100 KB each. Review the paths, message and diff for unintended edits or secrets before confirming. Preview uses read requests. Publishing rechecks the branch head and uses a non-forced update. **Confirmed commits are real even in demo mode.** Branch rules and repository workflows still apply.
 3. To link previous work, choose **Existing commit** and select a recent commit or enter its SHA. Practice Desk saves the link and commit metadata in the journal. Removing the link leaves the repository untouched.
 
-## Adaptive schedule and daily journal
+## Adaptive schedule and the Log
 
 New plans default to adaptive scheduling. For an existing plan, go to **Settings → Customize plan → Adaptive schedule → Preview changes → Apply changes**. Leave it off for fixed dates.
 
-- Complete extra tasks from the roadmap to bring later work forward. Today's checklist stays stable. The projection recalculates around completed work, missed tasks, required retries, manual moves, rest days and pauses. Mark a task too hard to schedule optional extra practice in two days.
-- Open **Journal** and choose a date to see activity in the plan's timezone. The journal combines completions, topics, attempts, mistakes, time and linked commits. Use **Log video as watched** in a lesson to record viewing. The journal also shows the original and projected finish dates and a suggested next task.
+- Complete extra tasks from the Tower to bring later work forward. Today's quests stay as they are. The projection recalculates around completed work, missed tasks, required retries, manual moves, rest days and pauses. Mark a task too hard to schedule optional extra practice in two days.
+- Open **Log** and choose a date to see activity in the plan's timezone. The journal combines completions, topics, attempts, mistakes, time and linked commits. Use **Log video as watched** in a lesson to record viewing. The journal also shows the original and projected finish dates and a suggested next task.
 - These features require no paid API or AI service. Hosted usage depends on [Firestore quotas](https://firebase.google.com/docs/firestore/quotas), [GitHub API limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) and the repository's own automation settings.
 
 ## Quick start
@@ -40,7 +40,7 @@ npx playwright install chromium        # only for end-to-end tests
 npm run dev                            # http://localhost:5173
 ```
 
-With no Firebase config, `npm run dev` starts in **demo mode**. Demo mode is development-only and labelled with a banner on every screen. Accounts and progress live in this browser's localStorage under a `pd-demo:` prefix and never reach Firebase. Production builds never fall back to demo mode: without config they show a setup error.
+With no Firebase config, `npm run dev` starts in **demo mode**. Demo mode is development-only and labelled with a note on every screen. Accounts and progress live in this browser's localStorage under a `pd-demo:` prefix and never reach Firebase. Production builds never fall back to demo mode: without config they show a setup error.
 
 To pin "today" while developing, add `?today=2026-12-24` to any URL (development builds only; clear it with `?today=clear`).
 
@@ -126,17 +126,35 @@ Settings → App and reminders sets a daily reminder time per device and whether
 - On Android Chrome with the app installed, Periodic Background Sync lets the browser wake the worker to check (best effort; the browser decides how often).
 - No push server is used, as you chose, so reminders can't be relied on while the phone is idle and the app is fully closed. For that, add Firebase Cloud Messaging with a scheduled Cloud Function, which needs the Blaze plan.
 
-## Daily practice
+## Playing a day
 
-- Select a date in the week above the checklist. The marks below each date show progress on required work. The arrows skip to adjacent study days.
-- On Today, the timer follows the next unfinished task. Choose another task in its menu, turn the ring or use the arrow keys to set a goal, then press the centre to start or pause. The goal leaves the plan's time budget unchanged.
-- **Focus** opens a task alongside the timer. When you leave a running or paused session, use the timer in the sidebar or mobile header to return. **Stop & log** records elapsed sessions of at least 30 seconds. Only a check or a saved outcome can complete work.
+- **Quests** shows the day as gates: practice, lesson and build. Select a date in the week strip above them; the arrows go to the study day before or after. **Details** opens a gate's exact steps.
+- Only a check or a saved outcome clears a gate. Opening a link never does. Undo takes the XP back.
+- There is no timer. To record time, type it under **Log minutes** in a gate's details.
+- **Tower** shows the weeks as floors. A project milestone is the boss of its floor.
+- **Rematches** are problems that come back for another try, on the dates the review rules set.
 - **Quick find** (Ctrl+K or ⌘K) searches tasks, topics, workbook days and pages. Use the arrow keys and Enter to open a result, or Escape to close.
-- Three.js loads on demand for the timer. An SVG scale supports the same controls without WebGL. GSAP moves the dial, selected tabs and checklist entries. Reduced motion skips these transitions.
+
+### Levels, ranks and fire
+
+Everything is worked out from your saved history. Nothing is stored twice and nothing is invented.
+
+| Earned by | What you get |
+| --- | --- |
+| Finishing a task | 1 XP for each planned minute |
+| Solving a problem alone, once per problem | 10 XP |
+| Finishing every required task of a day | 20 XP |
+| Levels 1, 10, 20, 30, 40, 50 | Ranks E, D, C, B, A, S |
+| Levels 1, 10, 25, 50 | Outfits: Drifter, Runner, Vanguard, Ascendant |
+| Levels 1, 10, 25, 40, 50 | Short blade, twin daggers, longsword, glaive, greatsword |
+| Beating every boss | Rift scythe |
+| Streaks of 1, 3, 7, 14 and 30 days | Fire: Spark, Flame, Gold, Blue, Storm |
+
+**Status** shows six stats. Each counts one real thing: practice tasks finished, lessons finished, builds finished, problems solved without help, rematches won and the longest streak.
 
 ## Starting and clearing
 
-- The 40-week plan can start **any day**: today, tomorrow, the original 21 December 2026, or a date you pick. Work begins on the first study weekday from that date.
+- A plan can start **any day**: today, tomorrow, the original 21 December 2026, or a date you pick. Work begins on the first study weekday from that date.
 - Settings → **Clear progress** deletes completions, statuses, notes, attempts, reviews, journal entries, logged time and moved tasks (with a typed confirmation). Your plan, topics, resources, local code drafts and settings stay. You can keep the original dates or restart the plan from today.
 
 ## GitHub connection
@@ -162,7 +180,7 @@ Settings → GitHub → **Auto-save to GitHub** is off until you turn it on:
 2. Type a repository name. If it already exists you get a warning and must confirm. If it doesn't, Practice Desk creates it as a **public** repository.
 3. Choose the layout: **By topic** (default; `dsa/hashing/contains-duplicate/Solution.java`, `java/day-004-…/`) or **By week and day** (`week-01/day-004-contains-duplicate/`).
 
-From then on, **Save** (or Ctrl/Cmd+S) in the code workspace commits that task's files, plus a `README.md` with the task, link, latest outcome, approach and notes, and the root `README.md` index. Saves seconds apart become one commit. A save with no changes makes no commit. Each commit is linked to the task and shows in the Journal. The code workspace appears only on tasks that involve code. Lessons, diagrams, write-ups and talks don't get one.
+From then on, **Save** (or Ctrl/Cmd+S) in the code workspace commits that task's files, plus a `README.md` with the task, link, latest outcome, approach and notes, and the root `README.md` index. Saves seconds apart become one commit. A save with no changes makes no commit. Each commit is linked to the task and shows in the Log. The code workspace appears only on tasks that involve code. Lessons, diagrams, write-ups and talks don't get one.
 
 How the connection behaves:
 
@@ -173,10 +191,18 @@ How the connection behaves:
 
 ## Design
 
-The look follows [impeccable.style](https://impeccable.style/)'s own design system, by request: achromatic paper and ink, Alumni Sans display, Albert Sans text, JetBrains Mono labels, patina-teal LED indicators, kinpaku-gold highlights, recessed pill tracks, keycap controls and a terminal-black timer. The dark theme uses the site's neutral instrument palette. Tokens and rules are in `DESIGN.md` and `src/styles.css`.
+The app looks like the key art of an anime game. Each page opens with a painting that melts into plain ground, and the work is done on that ground. Night is indigo ink with cyan light; day is the bright azure of an open gate. Tokens and rules are in `DESIGN.md` and `src/styles.css`.
 
-Practice Desk uses its own name, logo and wordmark. It is not affiliated with impeccable.style.
+- **The hunter** is an original character with one painting for each outfit. The paintings move: one eye burns with blue flame, hair and cloth lift in the wind, and the streak's fire burns behind the figure. Finish a task and both eyes catch fire while the hunter smiles (`-smile` pictures hold the mouth). One small WebGL program does this (`src/art/living.ts`), with no 3D and no library. A `-map` picture beside each painting says where things move, and `src/art/eyes.json` says which eye burns and which way the flame is swept.
+- **The scenes**, gates, bosses and weapons are single pictures in `src/assets/art/`, addressed through `src/art/files.ts`. Each is downloaded only when it is shown, and phones get the `-s` size.
+- The pause button and the system's reduced-motion setting both stop everything that moves. The still painting shows then, and in any browser without WebGL.
+
+### The art
+
+The pictures are AI-generated. They were made for this project with [Animagine XL 4.0](https://huggingface.co/cagliostrolab/animagine-xl-4.0) (CreativeML Open RAIL++-M licence), an open model for anime illustration, running on a home graphics card at no cost. The prompts describe an original character and places, and name no artist, series or existing character. The figures were cut out with [anime-segmentation](https://github.com/SkyTNT/anime-segmentation). Each was then enlarged with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) and redrawn lightly at the larger size, with a second close-up pass on faces, so the lines stay sharp on a large screen.
+
+To add or replace a picture, save a `.webp` under the same name in `src/assets/art/`. Delete its `-map` file unless you redraw that too: without a map the picture simply stays still. In a map, red is the figure, green is hair and cloth, blue is light, and alpha is the air around the figure. The model also runs free in the browser on [Hugging Face](https://huggingface.co/spaces/Asahina2K/animagine-xl-4.0).
 
 ## Fonts
 
-Alumni Sans (display), Albert Sans (text), Figtree (digits only, for tabular figures) and JetBrains Mono, all self-hosted under the SIL Open Font License. The licence files are in `src/assets/fonts/`.
+One family, cut from Mona Sans: Bloom Wide for titles and Bloom Sans for everything else. JetBrains Mono is for code. All are self-hosted under the SIL Open Font License. The licence files are in `src/assets/fonts/`.

@@ -2,27 +2,24 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AlertTriangle, Check, FlaskConical, Loader2 } from 'lucide-react'
 import { authMessage, useAuth } from '../data/auth'
-import { Wordmark } from '../layout/Wordmark'
 import { Field } from '../ui/ui'
+import { Gate } from '../components/Gate'
 
 function AuthFrame({ title, sub, children, footer }: { title: string; sub: string; children: ReactNode; footer: ReactNode }) {
   const { demo } = useAuth()
   return (
-    <main className="grid min-h-dvh place-items-center bg-paper px-4 py-10">
-      <div className="w-full max-w-[400px]">
-        <Wordmark />
-        <h1 className="display mt-10 text-[3rem]">{title}</h1>
-        <p className="mt-1 text-ink-2">{sub}</p>
+    <Gate>
+        <h1 className="display text-[2.6rem]">{title}</h1>
+        <p className="mt-2 text-ink-2">{sub}</p>
         {demo && (
-          <p role="note" className="inset mt-4 flex items-start gap-2 px-3 py-2.5 text-xs text-ink-2">
+          <p role="note" className="inset mt-5 flex items-start gap-3 px-4 py-3 text-sm text-ink-2">
             <span className="gold-chip shrink-0"><FlaskConical size={11} aria-hidden /> Demo</span>
             Demo mode (development only). Accounts and progress are stored in this browser and never reach Firebase.
           </p>
         )}
         <div className="mt-6">{children}</div>
         <div className="mt-6 border-t border-rule pt-4 text-sm text-ink-2">{footer}</div>
-      </div>
-    </main>
+    </Gate>
   )
 }
 
@@ -34,7 +31,7 @@ function GoogleButton() {
     <div>
       <button
         type="button"
-        className="btn h-11 w-full"
+        className="btn h-12 w-full"
         disabled={busy}
         onClick={async () => {
           setBusy(true)
@@ -69,7 +66,7 @@ function GoogleMark() {
 
 function FormError({ message }: { message: string }) {
   return (
-    <p role="alert" className="mt-3 flex items-start gap-2 rounded-sm bg-danger-wash px-3 py-2 text-sm text-danger">
+    <p role="alert" className="mt-3 flex items-start gap-2 bg-danger-wash px-4 py-3 text-sm text-danger">
       <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden />
       {message}
     </p>
@@ -106,8 +103,8 @@ export function LoginPage() {
   }
   return (
     <AuthFrame
-      title="Sign in"
-      sub="Pick up where you stopped."
+      title="Welcome back"
+      sub="Pick up the climb where you stopped."
       footer={
         <>
           New here?{' '}
@@ -119,7 +116,7 @@ export function LoginPage() {
     >
       <GoogleButton />
       <Divider />
-      <form onSubmit={submit} className="space-y-4" noValidate>
+      <form onSubmit={submit} className="space-y-6" noValidate>
         <Field label="Email" htmlFor="email">
           <input id="email" className="field" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
@@ -130,7 +127,7 @@ export function LoginPage() {
           <Link to="/reset" className="link text-sm">
             Forgot password?
           </Link>
-          <button className="btn btn-primary h-10 px-5" disabled={busy || !email || !password}>
+          <button className="btn btn-primary h-12 px-7" disabled={busy || !email || !password}>
             {busy && <Loader2 size={15} className="animate-spin" aria-hidden />}
             Sign in
           </button>
@@ -164,8 +161,8 @@ export function RegisterPage() {
   }
   return (
     <AuthFrame
-      title="Create your desk"
-      sub="Your progress stays private to your account."
+      title="New climber"
+      sub="Create an account to start at level 1. Your progress stays private."
       footer={
         <>
           Already have an account?{' '}
@@ -177,7 +174,7 @@ export function RegisterPage() {
     >
       <GoogleButton />
       <Divider />
-      <form onSubmit={submit} className="space-y-4" noValidate>
+      <form onSubmit={submit} className="space-y-6" noValidate>
         <Field label="Name" htmlFor="name" hint="Shown only to you.">
           <input id="name" className="field" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
@@ -197,7 +194,7 @@ export function RegisterPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </Field>
-        <button className="btn btn-primary h-10 w-full" disabled={busy || !email || password.length < 8}>
+        <button className="btn btn-primary h-12 w-full" disabled={busy || !email || password.length < 8}>
           {busy && <Loader2 size={15} className="animate-spin" aria-hidden />}
           Create account
         </button>
@@ -225,7 +222,7 @@ export function ResetPage() {
       }
     >
       {sent ? (
-        <p role="status" className="inset flex items-start gap-2 px-3 py-3 text-sm text-ink">
+        <p role="status" className="inset flex items-start gap-2 px-5 py-4 text-sm text-ink">
           <Check size={15} aria-hidden className="mt-0.5 shrink-0" />
           {demo ? 'Demo mode sends no email. In a Firebase project, a reset link would go to ' : 'If an account uses '}
           <strong className="font-semibold">{email}</strong>
@@ -233,7 +230,7 @@ export function ResetPage() {
         </p>
       ) : (
         <form
-          className="space-y-4"
+          className="space-y-6"
           noValidate
           onSubmit={async (e) => {
             e.preventDefault()
@@ -255,7 +252,7 @@ export function ResetPage() {
           <Field label="Email" htmlFor="email">
             <input id="email" className="field" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
-          <button className="btn btn-primary h-10 w-full" disabled={busy || !email}>
+          <button className="btn btn-primary h-12 w-full" disabled={busy || !email}>
             {busy && <Loader2 size={15} className="animate-spin" aria-hidden />}
             Send reset link
           </button>

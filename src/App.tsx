@@ -87,7 +87,7 @@ const router = createBrowserRouter([
           { index: true, element: <TodayPage /> },
           { path: 'day/:date', element: <TodayPage /> },
           { path: 'roadmap', element: <Lazy><RoadmapPage /></Lazy> },
-          { path: 'roadmap/project', element: <Lazy><RoadmapPage tab="project" /></Lazy> },
+          { path: 'roadmap/project', element: <Lazy><RoadmapPage tab="bosses" /></Lazy> },
           { path: 'practice', element: <Lazy><PracticePage /></Lazy> },
           { path: 'practice/:taskId', element: <Lazy><PracticeSessionPage /></Lazy> },
           { path: 'practice/:taskId/code', element: <Lazy><WorkspacePage /></Lazy> },

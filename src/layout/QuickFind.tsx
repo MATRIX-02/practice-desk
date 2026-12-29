@@ -6,7 +6,7 @@ import { viewTask } from '../components/taskDisplay'
 import { formatDate } from '../domain/dates'
 import { useReveal } from '../ui/motion'
 
-type Destination = { label: string; to: string }
+type Destination = { label: string; to: string; also?: string }
 
 export function QuickFind({ pages, close }: { pages: readonly Destination[]; close: () => void }) {
   const { tasks, states, schedule, today } = useApp()
@@ -20,8 +20,8 @@ export function QuickFind({ pages, close }: { pages: readonly Destination[]; clo
     dialog.current?.querySelector('input')?.focus()
   }, [])
   const items = useMemo(() => {
-    const sections = [...pages, { label: 'Settings', to: '/settings' }, { label: 'Customize plan', to: '/settings/customize' }]
-      .map((page) => ({ ...page, info: 'Page', search: page.label.toLowerCase(), current: false }))
+    const sections = [...pages as readonly Destination[], { label: 'Settings', to: '/settings' }, { label: 'Customize plan', to: '/settings/customize' }]
+      .map((page) => ({ ...page, info: page.also ?? 'Page', search: `${page.label} ${page.also ?? ''}`.toLowerCase(), current: false }))
     const exercises = tasks.map((task) => {
       const date = schedule?.dateOf.get(task.id)
       const { heading, kindLabel } = viewTask(task, states[task.id])
@@ -40,8 +40,8 @@ export function QuickFind({ pages, close }: { pages: readonly Destination[]; clo
   }
   return (
     <dialog ref={dialog} aria-label="Quick find" onCancel={close} onClick={(e) => { if (e.target === e.currentTarget) close() }}
-      className="mx-auto mt-[12dvh] w-[min(520px,94vw)] rounded-lg border border-rule-strong bg-raised text-ink shadow-[var(--lift-2)] backdrop:bg-black/40 open:animate-rise">
-      <div className="flex items-center gap-3 border-b border-rule px-4 py-3">
+      className="win mx-auto mt-[12dvh] w-[min(560px,94vw)] !p-0 text-ink backdrop:bg-[var(--scrim)] open:opens">
+      <div className="flex items-center gap-3 border-b border-rule py-3 pr-3 pl-5">
         <Search size={18} aria-hidden />
         <input type="text" role="combobox" aria-expanded="true" aria-controls="quick-results" aria-autocomplete="list"
           aria-label="Search tasks and pages" placeholder="Find a task, topic, day or page…" autoComplete="off"
@@ -64,11 +64,11 @@ export function QuickFind({ pages, close }: { pages: readonly Destination[]; clo
       <ul id="quick-results" role="listbox" aria-label="Results" ref={results} className="max-h-[55dvh] overflow-y-auto p-2">
         {matches.map((item, i) => (
           <li id={`result-${i}`} key={item.to} role="option" aria-selected={index === i} onClick={() => open(i)} onPointerMove={() => setIndex(i)}
-            className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 aria-selected:bg-sunk">
+            className="flex cursor-pointer items-center gap-3 px-3 py-2.5 aria-selected:bg-sys-wash">
             <ArrowUpRight size={15} aria-hidden className="shrink-0 text-ink-3" />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{item.label}</span>
-              <span className="block font-mono text-xs text-ink-3">{item.info}</span>
+              <span className="block text-xs text-ink-3">{item.info}</span>
             </span>
             {index === i && <CornerDownLeft size={15} aria-hidden />}
           </li>

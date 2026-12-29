@@ -40,7 +40,7 @@ export function DiffView({ diff, limit = 12 }: { diff: ScheduleDiff; limit?: num
         <Stat label="Finish date (now)" value={diff.oldFinish ? formatDate(diff.oldFinish) : '—'} />
         <Stat label="Finish date (after)" value={diff.newFinish ? formatDate(diff.newFinish) : '—'} />
       </dl>
-      {diff.pastChanged && <p className="flex items-start gap-2 rounded-sm border border-amber-rich px-3 py-2 text-ink"><span className="gold-chip shrink-0">Note</span>This change moves overdue work. Past dates keep their record; only the task's new home changes.</p>}
+      {diff.pastChanged && <p className="flex items-start gap-2 rounded-md bg-amber-wash px-4 py-3 text-ink"><span className="gold-chip shrink-0">Note</span>This change moves overdue work. Past dates keep their record; only the task's new home changes.</p>}
       {diff.weeks.length > 0 && (
         <div className="overflow-x-auto">
           <table className="table">
@@ -67,9 +67,9 @@ export function DiffView({ diff, limit = 12 }: { diff: ScheduleDiff; limit?: num
       )}
       <div>
         <p className="label">First tasks to move</p>
-        <ul className="divide-y divide-rule rounded-sm border border-rule">
+        <ul className="rows">
           {diff.moved.slice(0, limit).map((m) => (
-            <li key={m.taskId} className="flex flex-wrap items-center gap-2 px-3 py-2">
+            <li key={m.taskId} className="flex flex-wrap items-center gap-2 py-2.5">
               <span className="min-w-0 flex-1 truncate">{titleLines(taskById.get(m.taskId)?.title ?? m.taskId).head}</span>
               <span className="text-ink-3 tabular-nums">{m.from ? formatDate(m.from, 'weekday') : 'unscheduled'}</span>
               <ArrowRight size={13} aria-hidden className="text-ink-3" />
@@ -86,8 +86,8 @@ export function DiffView({ diff, limit = 12 }: { diff: ScheduleDiff; limit?: num
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-sm border border-rule px-3 py-2">
-      <dt className="text-xs text-ink-3">{label}</dt>
+    <div className="rounded-md bg-sunk px-4 py-3">
+      <dt className="text-sm text-ink-3">{label}</dt>
       <dd className="font-semibold tabular-nums">{value}</dd>
     </div>
   )

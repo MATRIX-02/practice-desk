@@ -1,19 +1,20 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useApp } from '../data/AppData'
 import { formatDate, formatSeconds, relativeDays } from '../domain/dates'
+import { XP_SOLVED_ALONE } from '../domain/power'
 import { RESULT_LABEL } from '../domain/reviews'
 import { STATUS_LABEL } from '../domain/status'
 import { CATALOG_TOPICS } from '../domain/topics'
 import type { AttemptResult, Task, TaskStatus } from '../domain/types'
-import { elapsed, useTimerState } from './timer'
 import { cx } from '../ui/ui'
 
 // ---------- Attempt outcome ----------
+/** The mark each outcome earns. */
+const GRADE: Record<AttemptResult, string> = { independent: 'S', hint: 'A', solution: 'B', failed: 'C' }
 const MISTAKES = ['Wrong approach', 'Missed edge case', 'Bug in code', 'Too slow (complexity)', 'Forgot API or syntax', 'Misread the problem', 'Other']
 
 export function AttemptPanel({ task, reviewId, compact }: { task: Task; reviewId?: string; compact?: boolean }) {
   const { actions, attempts, today } = useApp()
-  const t = useTimerState()
   const [result, setResult] = useState<AttemptResult | null>(null)
   const [mistakeType, setMistakeType] = useState('')
   const [mistake, setMistake] = useState('')
@@ -26,18 +27,20 @@ export function AttemptPanel({ task, reviewId, compact }: { task: Task; reviewId
   return (
     <div className="space-y-3">
       <fieldset>
-        <legend className="label">Outcome {reviewId ? 'of this review' : 'of this attempt'}</legend>
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Outcome">
+        <legend className="label">Outcome {reviewId ? 'of this rematch' : 'of this attempt'}</legend>
+        <div className="grades" role="radiogroup" aria-label="Outcome">
           {(Object.keys(RESULT_LABEL) as AttemptResult[]).map((r) => (
             <button
               key={r}
               type="button"
               role="radio"
               aria-checked={result === r}
-              className={cx('chip', r !== 'independent' && 'chip-gold')}
+              className="grade"
               onClick={() => setResult(r)}
             >
+              <span aria-hidden className="grade-mark">{GRADE[r]}</span>
               {RESULT_LABEL[r]}
+              {r === 'independent' && <span aria-hidden className="grade-note">+{XP_SOLVED_ALONE} XP</span>}
             </button>
           ))}
         </div>
@@ -71,15 +74,14 @@ export function AttemptPanel({ task, reviewId, compact }: { task: Task; reviewId
           onClick={async () => {
             if (!result) return
             setBusy(true)
-            const elapsedSec = t?.taskId === task.id ? elapsed(t) : undefined
-            const out = await actions.recordAttempt(task.id, { result, mistake: mistake.trim() || undefined, mistakeType: mistakeType || undefined, elapsedSec, reviewId })
+            const out = await actions.recordAttempt(task.id, { result, mistake: mistake.trim() || undefined, mistakeType: mistakeType || undefined, reviewId })
             setBusy(false)
             if (!out) return
             const retry = out.reviews.find((r) => r.state === 'open' && r.stage === 'retry')
             setMsg(
               result === 'independent'
                 ? reviewId && !out.taskStates[task.id]
-                  ? 'Saved. Review resolved.'
+                  ? 'Saved. Rematch won.'
                   : `Saved. Task marked Done${out.reviews.some((r) => r.stage !== 'retry' && r.state === 'open') ? '; optional recall checks scheduled' : ''}.`
                 : `Saved. ${out.taskStates[task.id] ? 'Task set to Revisit. ' : ''}Retry due ${retry ? formatDate(retry.dueDate, 'weekday') + ' (' + relativeDays(retry.dueDate, today) + ')' : 'in two days'}.`,
             )
@@ -97,11 +99,11 @@ export function AttemptPanel({ task, reviewId, compact }: { task: Task; reviewId
       {!compact && history.length > 0 && (
         <div>
           <p className="label">Attempt history ({history.length})</p>
-          <ol className="divide-y divide-rule rounded-sm border border-rule text-sm">
+          <ol className="rows text-sm">
             {[...history].reverse().map((a) => (
-              <li key={a.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2">
+              <li key={a.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2.5">
                 <span className="tabular-nums text-ink-3">{formatDate(a.localDate, 'weekday')}</span>
-                <span className={cx('font-medium', a.result === 'independent' ? 'text-teal-ink' : 'text-amber-ink')}>{RESULT_LABEL[a.result]}</span>
+                <span className={cx('font-medium', a.result === 'independent' ? 'text-primary-ink' : 'text-amber-ink')}>{RESULT_LABEL[a.result]}</span>
                 {a.taskId !== task.id && <span className="text-xs text-ink-3">via {a.taskId}</span>}
                 {a.elapsedSec ? <span className="text-ink-3 tabular-nums">{formatSeconds(a.elapsedSec)}</span> : null}
                 {(a.mistakeType || a.mistake) && <span className="text-ink-2">{[a.mistakeType, a.mistake].filter(Boolean).join(': ')}</span>}
@@ -164,7 +166,7 @@ export function SavedText({ task, field, label, placeholder, multiline = true, t
         </span>
       </div>
       {multiline ? <textarea {...common} rows={rows ?? 3} spellCheck={field !== 'scratchpad'} /> : <input {...common} type={type} inputMode={isUrl ? 'url' : undefined} />}
-      {!valid && <p className="mt-1 text-[0.8125rem] text-danger">Use a full https:// link.</p>}
+      {!valid && <p className="mt-1 text-sm text-danger">Use a full https:// link.</p>}
     </div>
   )
 }
@@ -256,5 +258,25 @@ export function CompletionHistory({ task }: { task: Task }) {
         ))}
       </ol>
     </details>
+  )
+}
+
+// ---------- Time spent ----------
+export function ManualLog({ task }: { task: Task }) {
+  const { actions } = useApp()
+  const id = useId()
+  const [manual, setManual] = useState('')
+  return (
+    <form className="flex flex-wrap items-center gap-2 text-sm" onSubmit={(e) => {
+      e.preventDefault()
+      if (Number(manual) >= 1 && Number(manual) <= 600) {
+        void actions.logSession(task.id, Number(manual) * 60)
+        setManual('')
+      }
+    }}>
+      <label htmlFor={id} className="font-semibold">Log minutes</label>
+      <input id={id} inputMode="numeric" className="field w-20 text-center" value={manual} onChange={(e) => setManual(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))} />
+      <button className="btn btn-sm" disabled={Number(manual) < 1 || Number(manual) > 600}>Log</button>
+    </form>
   )
 }
